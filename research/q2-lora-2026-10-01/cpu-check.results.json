@@ -1,0 +1,36 @@
+{
+  "hypothesis": "A CUDA-only failure explains the bad Q2 trial",
+  "diagnostic_outcome": "Not supported by these four CPU controls; all four also failed on CPU. Token text differs for three of four requests, so no bitwise CPU/GPU parity claim.",
+  "cases": [
+    {
+      "case": "math01",
+      "scale": 0,
+      "correct": false,
+      "identical_text_to_gpu": false,
+      "evidence": "Repeated prompt with no computed time"
+    },
+    {
+      "case": "math01",
+      "scale": 1,
+      "correct": false,
+      "identical_text_to_gpu": false,
+      "evidence": "Unrelated frame/gate text, no 27 minutes"
+    },
+    {
+      "case": "old01",
+      "scale": 0,
+      "correct": false,
+      "identical_text_to_gpu": true,
+      "evidence": "Repeated prompt with no computed time"
+    },
+    {
+      "case": "old01",
+      "scale": 1,
+      "correct": false,
+      "identical_text_to_gpu": false,
+      "evidence": "Explicit wrong final 3 minutes instead of 12 minutes"
+    }
+  ],
+  "correct": 0,
+  "n": 4
+}

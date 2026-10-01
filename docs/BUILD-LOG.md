@@ -349,3 +349,27 @@ JSON-escaping fixture. The fixture now uses a valid Unicode/space filename on
 Windows and retains the quoted filename elsewhere. Tensor-name escaping still
 covers quotes, backslashes, newlines and a control character on every platform;
 the parsed report must also round-trip the actual source path exactly.
+
+
+## 2026-10-01 - Local Q2_K structural LoRA evaluation
+
+Conventional four-arm model evaluation, not a new Atom stack. The exact downloaded
+Qwen3-1.7B-Base structural-primitive-lora-v0-2 was applied at runtime to standard
+Q2_K and F16 GGUFs. On 24 fresh prompts, Q2 scored 1/24 without the adapter and
+0/24 with it; F16 scored 16/24 in both arms. On six familiar training prompts,
+Q2 scored 0/6 in both arms and F16 improved from 4/6 to 6/6. All 30 F16 adapter
+responses continued into further task/transcript output. Four CPU-only controls
+also failed; the observed Q2 collapse was not confined to the CUDA requests.
+
+Identity, tokenizer, runtime off/on/off and no-adapter controls passed. An initial
+literal-tokenizer-JSON equality check failed on serialization differences and
+was corrected to canonical IDs/merges and exact encoding/decoding checks before
+inference; the original failed receipt remains. No performance threshold, prompt,
+scale or model was changed after seeing results. Q2 plus F32 adapter is
+847,552,960 bytes, versus 3,447,348,896 bytes for F16.
+
+Lesson: familiar-probe gains at F16 do not establish recovery after strong
+quantization. This adapter did not rescue this Q2_K build, and stopping failures
+remain. See research/q2-lora-2026-10-01/OUTCOME.md and the complete receipts in
+artifacts/q2-lora-2026-10-01. Protocol commits: 490b297, cbd4c5f; supplementary CPU
+precommit: 6c1d144.

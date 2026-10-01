@@ -1,0 +1,196 @@
+{
+  "at": "2026-10-01T22:06:23.815254+00:00",
+  "protocol_commit": "cbd4c5f9b9bfed2f4d1c0b97db4a3a673f4b7f89",
+  "runtime_commit": "50f068ffffc3e0e4c9c2e4139281c6075224f429",
+  "runtime_git_status": "",
+  "tokenizer_checks": {
+    "vocabulary": true,
+    "canonical_merges": true,
+    "configured_added_token_ids": true,
+    "normalizer": true,
+    "all_case_and_dataset_token_ids": true,
+    "all_case_and_dataset_decoding": true
+  },
+  "raw_tokenizer_json_equality": {
+    "vocabulary": true,
+    "merges": false,
+    "added_tokens": false,
+    "normalizer": true,
+    "pre_tokenizer": false,
+    "decoder": false
+  },
+  "tokenizer_texts_checked": 390,
+  "tokenizer_check_correction": "Initial raw-JSON equality assertion failed before any inference. Canonical merges/configured IDs, exact token-ID sequences and decoded strings pass. ByteLevel offset/decoder flags differ in serialized metadata; no prompt/dataset encoding difference. Original failed log retained.",
+  "datasets": {
+    "train": {
+      "path": "/media/jesse/NAS 8TB/Inactive Projects/2026-09-27/Desktop/Projects/small-model-memory-lab/data/structural_primitive_lora_v0_2/train.jsonl",
+      "sha256": "f1d46ed80b07ce88bf4e2f73c94a1e8c337354b7916da2751412860e615cafed",
+      "rows": 320,
+      "exact_prompt_counts": {
+        "math01": 0,
+        "math02": 0,
+        "math03": 0,
+        "math04": 0,
+        "math05": 0,
+        "math06": 0,
+        "state01": 0,
+        "state02": 0,
+        "state03": 0,
+        "state04": 0,
+        "state05": 0,
+        "state06": 0,
+        "doc01": 0,
+        "doc02": 0,
+        "doc03": 0,
+        "doc04": 0,
+        "doc05": 0,
+        "doc06": 0,
+        "logic01": 0,
+        "logic02": 0,
+        "logic03": 0,
+        "logic04": 0,
+        "logic05": 0,
+        "logic06": 0,
+        "old01": 10,
+        "old02": 5,
+        "old03": 5,
+        "old04": 4,
+        "old05": 4,
+        "old06": 12
+      }
+    },
+    "validation": {
+      "path": "/media/jesse/NAS 8TB/Inactive Projects/2026-09-27/Desktop/Projects/small-model-memory-lab/data/structural_primitive_lora_v0_2/validation.jsonl",
+      "sha256": "271769e07d4f437bda82daeefb3e8e4ffd7ded676997c6171ec75a66927f293d",
+      "rows": 40,
+      "exact_prompt_counts": {
+        "math01": 0,
+        "math02": 0,
+        "math03": 0,
+        "math04": 0,
+        "math05": 0,
+        "math06": 0,
+        "state01": 0,
+        "state02": 0,
+        "state03": 0,
+        "state04": 0,
+        "state05": 0,
+        "state06": 0,
+        "doc01": 0,
+        "doc02": 0,
+        "doc03": 0,
+        "doc04": 0,
+        "doc05": 0,
+        "doc06": 0,
+        "logic01": 0,
+        "logic02": 0,
+        "logic03": 0,
+        "logic04": 0,
+        "logic05": 0,
+        "logic06": 0,
+        "old01": 3,
+        "old02": 0,
+        "old03": 0,
+        "old04": 1,
+        "old05": 1,
+        "old06": 1
+      }
+    }
+  },
+  "numeric_key_checks": {
+    "math01": "27.0",
+    "math02": "126.000",
+    "math03": "130",
+    "math04": "11.0",
+    "math05": "16.0",
+    "math06": "24",
+    "state02": "(4, 1)",
+    "state04": "29",
+    "doc03": "19",
+    "doc05": "2"
+  },
+  "files": {
+    "models/Qwen3-1.7B-Base-ea980cb/model.safetensors": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/models/Qwen3-1.7B-Base-ea980cb/model.safetensors",
+      "bytes": 3441185608,
+      "sha256": "6df85b39330e5a425ee36253d0f894e4387e4f0a15b9c53cb467d668e6b3a841"
+    },
+    "/home/jesse/Downloads/kaggle-loras/structural-primitive-lora-v0-2-2026-10-01/structural-primitive-lora-v0-2/adapter_model.safetensors": {
+      "path": "/home/jesse/Downloads/kaggle-loras/structural-primitive-lora-v0-2-2026-10-01/structural-primitive-lora-v0-2/adapter_model.safetensors",
+      "bytes": 69782384,
+      "sha256": "a910b386ceab3498d93cd03b889ff01f98f9e54f04e048453efc6453842bcc55"
+    },
+    "models/qwen3-1.7b-base-q2-lora-eval/Qwen3-1.7B-Base-F16.gguf": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/models/qwen3-1.7b-base-q2-lora-eval/Qwen3-1.7B-Base-F16.gguf",
+      "bytes": 3447348896,
+      "sha256": "af87b6922a5d6cdc967cbe0a9ed7a36edf4a2bfa5f4f792b1875fc7dbf0f5dcf",
+      "tensors": 310,
+      "tensor_types": {
+        "F16": 197,
+        "F32": 113
+      },
+      "tensor_elements": 1720574976,
+      "gguf_added_token_ids_match_adapter": true
+    },
+    "models/qwen3-1.7b-base-q2-lora-eval/Qwen3-1.7B-Base-Q2_K.gguf": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/models/qwen3-1.7b-base-q2-lora-eval/Qwen3-1.7B-Base-Q2_K.gguf",
+      "bytes": 777795232,
+      "sha256": "da23f5f71399bcbc46de40e6cbe766218cff4bc8122ef681e008c5731f1a4c36",
+      "tensors": 310,
+      "tensor_types": {
+        "F32": 113,
+        "Q6_K": 1,
+        "Q2_K": 112,
+        "Q3_K": 84
+      },
+      "tensor_elements": 1720574976,
+      "gguf_added_token_ids_match_adapter": true
+    },
+    "models/qwen3-1.7b-base-q2-lora-eval/structural-primitive-lora-v0-2-F32.gguf": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/models/qwen3-1.7b-base-q2-lora-eval/structural-primitive-lora-v0-2-F32.gguf",
+      "bytes": 69757728,
+      "sha256": "3c99ba50a1c13afdba0e0d8fc2b78a59b38668d4df1fba192976f99effa8b7dc",
+      "tensors": 392,
+      "tensor_types": {
+        "F32": 392
+      },
+      "tensor_elements": 17432576,
+      "nonzero_elements": 17432576
+    },
+    "/home/jesse/Desktop/Projects/llama.cpp/build/bin/llama-server": {
+      "path": "/home/jesse/Desktop/Projects/llama.cpp/build/bin/llama-server",
+      "bytes": 17920,
+      "sha256": "c7d1863230bc74840d78f2ea824978b071b6d0e7611c1fb25432ed01126e9c07"
+    },
+    "/home/jesse/Desktop/Projects/llama.cpp/build/bin/llama-quantize": {
+      "path": "/home/jesse/Desktop/Projects/llama.cpp/build/bin/llama-quantize",
+      "bytes": 17928,
+      "sha256": "54a38fcf2f40106e25459e7bbca3921b55d74268f00ce7de69871c2bc6245f60"
+    },
+    "/home/jesse/Desktop/Projects/llama.cpp/convert_hf_to_gguf.py": {
+      "path": "/home/jesse/Desktop/Projects/llama.cpp/convert_hf_to_gguf.py",
+      "bytes": 12798,
+      "sha256": "e38975e1c68d98ac1664dfd530616eb35c72294382a4dd873d4746b23f27779f"
+    },
+    "/home/jesse/Desktop/Projects/llama.cpp/convert_lora_to_gguf.py": {
+      "path": "/home/jesse/Desktop/Projects/llama.cpp/convert_lora_to_gguf.py",
+      "bytes": 23200,
+      "sha256": "3c5f109f3d7a5ef530ea388d8e994512df6f544ce1aa8b2e39be446223637b93"
+    },
+    "research/q2-lora-2026-10-01/PROTOCOL.md": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/research/q2-lora-2026-10-01/PROTOCOL.md",
+      "bytes": 5474,
+      "sha256": "524a95ddc3981096546263d41d3e4ef35831199f0156a3208483304c083e7506"
+    },
+    "research/q2-lora-2026-10-01/cases.json": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/research/q2-lora-2026-10-01/cases.json",
+      "bytes": 6721,
+      "sha256": "0a2a907c936b379daf3e852b46639c2966b882663f041bca12898ea683c93e9c"
+    },
+    "research/q2-lora-2026-10-01/familiar.json": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/research/q2-lora-2026-10-01/familiar.json",
+      "bytes": 2226,
+      "sha256": "71dad63b9dc6e024d8c1719e2b53ed2e7c285e4c9e2e86d193e7e4b96d488c7b"
+    }
+  }
+}

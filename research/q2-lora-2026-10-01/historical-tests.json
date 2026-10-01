@@ -1,0 +1,35 @@
+{
+  "scope": "These located records establish prior low-quant memory tests and a local F16 LoRA test; they do not exhaustively exclude other historical runs.",
+  "verified_records": [
+    {
+      "kind": "real local low-quant prompt-memory experiment",
+      "model": "Qwen3.5-2B-Base Q4_K_M",
+      "trained_adapter_applied": false,
+      "source": "/home/jesse/Desktop/Projects/small-model-memory-lab-main/small-model-memory-lab-main/docs/LIVE_MEMORY_PROMPT_BENCHMARK.md",
+      "reported_clean_score": {
+        "no_memory": "5/8",
+        "routed_combination": "7/8"
+      }
+    },
+    {
+      "kind": "real local structural-primitive-lora-v0-2 matrix",
+      "model": "Qwen3-1.7B-Base",
+      "loader": "torch.float16 on CUDA, torch.float32 otherwise; no quantization_config",
+      "source": "/home/jesse/Desktop/Projects/small-model-memory-lab-main/small-model-memory-lab-main/scripts/run_live_lora_prompt_matrix.py"
+    }
+  ],
+  "files": [
+    {
+      "path": "/home/jesse/Desktop/Projects/small-model-memory-lab-main/small-model-memory-lab-main/docs/LIVE_MEMORY_PROMPT_BENCHMARK.md",
+      "sha256": "78e42396cce0efa0fa5179861d70466d43d6574da7a8663025d00127942cc2cb"
+    },
+    {
+      "path": "/home/jesse/Desktop/Projects/small-model-memory-lab-main/small-model-memory-lab-main/scripts/run_live_lora_prompt_matrix.py",
+      "sha256": "efaf2617f2c3d1f2c784550cb6b0775076969ca2334d479e10a899cf5583bc10"
+    },
+    {
+      "path": "/home/jesse/Desktop/Projects/small-model-memory-lab-main/small-model-memory-lab-main/docs/LIVE_LORA_PROMPT_MATRIX.md",
+      "sha256": "60928d5bc6674ba46d80b84319f1b9eef9ddb9faf1021fa54827066d242aeace"
+    }
+  ]
+}

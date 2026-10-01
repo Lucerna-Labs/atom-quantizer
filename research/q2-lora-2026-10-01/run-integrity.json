@@ -1,0 +1,29 @@
+{
+  "request_integrity": [
+    {
+      "precision": "Q2_K",
+      "requests": 60,
+      "scales_verified": true,
+      "greedy_settings_verified": true,
+      "context_truncations": 0,
+      "prompt_re_evaluated_every_time": true
+    },
+    {
+      "precision": "F16",
+      "requests": 60,
+      "scales_verified": true,
+      "greedy_settings_verified": true,
+      "context_truncations": 0,
+      "prompt_re_evaluated_every_time": true
+    }
+  ],
+  "size": {
+    "q2_bytes": 777795232,
+    "adapter_bytes": 69757728,
+    "combined_bytes": 847552960,
+    "f16_bytes": 3447348896,
+    "combined_reduction_vs_f16_percent": 75.41435504298896,
+    "q2_complete_file_bits_per_weight": 3.61644330691463,
+    "q2_plus_lora_bits_per_base_weight": 3.940789430614153
+  }
+}

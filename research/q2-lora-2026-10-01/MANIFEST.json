@@ -1,0 +1,275 @@
+{
+  "at": "2026-10-01T22:22:05.546555+00:00",
+  "root": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer",
+  "primary_scored_requests": 120,
+  "runtime_preflight_requests": 8,
+  "supplementary_cpu_requests": 4,
+  "owned_servers_stopped": true,
+  "files": [
+    {
+      "path": "artifacts/q2-lora-2026-10-01/F16-adapter-loaded.process.json",
+      "bytes": 1463,
+      "sha256": "f6265133a417da348434b96210476033a024b7992e0da6f697be3877b0f70802"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/F16-adapter-loaded.server.log",
+      "bytes": 51874,
+      "sha256": "346ae56e2cb68ebfadce1630504be9157d5ef3ca9a0717b0fa46989f19f8bc92"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/F16-no-adapter.process.json",
+      "bytes": 1019,
+      "sha256": "88fc77a08d8831febb79d8b4984b43b108316ffdf5a82f1490a05fe62f9eed7a"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/F16-no-adapter.server.log",
+      "bytes": 1984,
+      "sha256": "47443c4590f091eae0d716520c9be988899cd8013d9442591ade3e23496c4bc2"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/F16-outputs.jsonl",
+      "bytes": 259314,
+      "sha256": "0f375c8920960ac877d9d50e3f16b03d61fedc40087ad5c592beab67c8bbb63f"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/F16-preflight-checks.json",
+      "bytes": 123,
+      "sha256": "15c47b1abb31dbcabd7f22d27260462485b080ea0cf7cb1efece6c40a149d46c"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/F16-preflight-no-adapter.json",
+      "bytes": 107267,
+      "sha256": "4b1d3ef7000c926f5a1a9abf89c8c8a8cb6d6724a33aa3db80c00a79dfdd541d"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/F16-preflight-off-on-off.json",
+      "bytes": 429000,
+      "sha256": "424581d93509b06a97520467978d421016699666847db834728348f43e237cf9"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/Q2_K-adapter-loaded.process.json",
+      "bytes": 1465,
+      "sha256": "8837fd06321692673b202574b566d15fab53990ebd2a715523446cf1f099ce74"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/Q2_K-adapter-loaded.server.log",
+      "bytes": 48879,
+      "sha256": "1605416d5766e7aa9c7fca97d1752e6d44ea34df85cf254c75cfec92c0e66ae6"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/Q2_K-no-adapter.process.json",
+      "bytes": 1021,
+      "sha256": "895dab0cbfa10f34b78bf509e98c6fb6bcde0793b343587f471b1e179ba6d075"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/Q2_K-no-adapter.server.log",
+      "bytes": 1985,
+      "sha256": "4fbfb0838b1dead3cbf8f14a0ef8928c7e183d67bf9001ae5ed9b886535c91df"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/Q2_K-outputs.jsonl",
+      "bytes": 244688,
+      "sha256": "b9f7c9c57f2264d31f49a7dabc702a8a24473bac9b9515a272355c5fc522a8da"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/Q2_K-preflight-checks.json",
+      "bytes": 123,
+      "sha256": "15c47b1abb31dbcabd7f22d27260462485b080ea0cf7cb1efece6c40a149d46c"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/Q2_K-preflight-no-adapter.json",
+      "bytes": 64160,
+      "sha256": "0ce3bbee45efdba5fc58ea0bd0223e452640dcb07794880d4da72a77b6c02bdf"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/Q2_K-preflight-off-on-off.json",
+      "bytes": 312049,
+      "sha256": "1ffe810fc3e046f67c227198b7c8a3e5e0821949fe7227def3ea00af837801d9"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/blind-grades.json",
+      "bytes": 16520,
+      "sha256": "83660cbf067ce2a51cb343422c3ea42ae7d8708248f5c2aff0a1f98b0b0e8fb2"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/blind-mapping.json",
+      "bytes": 23203,
+      "sha256": "353a6f8b06cc58c9ee8e425666e9bee2899edc7c4825eeb8cc490e5284ac3ce8"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/blind-review.json",
+      "bytes": 303953,
+      "sha256": "611420f10df0ce73cfa3a39790dd66edc0114d89f51ae41ecf523d70e5a66974"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/convert-base.log",
+      "bytes": 35016,
+      "sha256": "e7fc9db7e69935cf2acaf93d743b532f49713ea649553befc8bf9419913f1dfc"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/convert-lora.log",
+      "bytes": 35363,
+      "sha256": "0d25f1b234ee55d3beb01e5b820399eb724d7c72e49a9493bbb3ec78e2ffe97c"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/cpu-check.adapters.json",
+      "bytes": 238,
+      "sha256": "2f4cd4c59c5d624ab7f80fb18a60813d33614bdce56573d3e29075eadf9be47a"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/cpu-check.log",
+      "bytes": 202,
+      "sha256": "2b477949ac216ee94ca6380831323751a77de030f5e29c653c33a0eb75ea3685"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/cpu-check.outputs.jsonl",
+      "bytes": 13952,
+      "sha256": "7379eab7049e43b363b63e29fd3dd1de6bceb21d25e0b569b65d64b91b394dee"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/cpu-check.process.json",
+      "bytes": 1054,
+      "sha256": "32a1e7f987b233ae45480ff7d987dd8dfccc2c6c6189b4ea1c25d0b2d3d305e4"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/cpu-check.results.json",
+      "bytes": 1007,
+      "sha256": "f09666b8b580d20e1059cfe964e7908a731ff019aedd1c9123eccbc65af3c860"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/cpu-check.server.log",
+      "bytes": 4336,
+      "sha256": "e8f4d6ffd9c9e3db77fd0ec521a22bf97946b4d24738baa0928bf94a2e1c87aa"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/download-base.log",
+      "bytes": 1278,
+      "sha256": "e09fa065c3d4a35193f1bfc73a00d10cb03a304edd92019b0fa77964138b143d"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/execution.json",
+      "bytes": 706,
+      "sha256": "ef585b80090157caaffa6ff141d3f17df6829be0115d35972b92d8439e61fb73"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/historical-tests.json",
+      "bytes": 1655,
+      "sha256": "d37975fb7051c617a11fca9cde55a1d3c511ee2c272ced033bc1bc060208c6d8"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/input-audit.json",
+      "bytes": 7299,
+      "sha256": "c4b0dda7ac0d5d8724c52a918fbfc4b9ca6075da55504a1947afc9b6fe4312be"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/quantize-q2.log",
+      "bytes": 48583,
+      "sha256": "5d1b8803838ea417c9969dd35eaff4d24706cd6a57e49effa76afe47fd8e9af3"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/results.json",
+      "bytes": 73554,
+      "sha256": "7e86c083bfacf49ef1499e8d6daa2fdafe3644f57b649c3c24ca714a4917b3a6"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/run-integrity.json",
+      "bytes": 765,
+      "sha256": "46f735db6609c22f27a98538fbf5310136a5b7af6b60f9157256ace0f2c6c5a7"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/run.log",
+      "bytes": 10176,
+      "sha256": "bd37996c7dd02049f4e88d7bf99db7ba75f3ee8ab11142ec88f2c0448df0969f"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/source-model.json",
+      "bytes": 777,
+      "sha256": "5ed29ff3d206e9705720f3ff95f2c7ee63e9b64cbbbb8b25008a47555fa71f4d"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/verify-inputs-initial-failure.log",
+      "bytes": 565,
+      "sha256": "005ae9f95873fbfb7fa8f50224977d884529b73f9adc4a8905b3f71776841e3f"
+    },
+    {
+      "path": "artifacts/q2-lora-2026-10-01/verify-inputs.log",
+      "bytes": 1637,
+      "sha256": "21e0c3e2e9347ef1140e74ce3ae1ef86fa32baf6cea340db8b1c84f853a34854"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/CPU-CHECK-PROTOCOL.md",
+      "bytes": 1165,
+      "sha256": "4da65ba77be76e3cec1fd27905ea6283c4d4383a1b3a85ccebb16bb5e2bd1d83"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/OUTCOME.md",
+      "bytes": 8172,
+      "sha256": "40b9e4c0d85feab1ea6769e9022bfda7753fb160e05943f4568c9175a7af958d"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/PROTOCOL.md",
+      "bytes": 5474,
+      "sha256": "524a95ddc3981096546263d41d3e4ef35831199f0156a3208483304c083e7506"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/cases.json",
+      "bytes": 6721,
+      "sha256": "0a2a907c936b379daf3e852b46639c2966b882663f041bca12898ea683c93e9c"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/cpu-check.results.json",
+      "bytes": 1007,
+      "sha256": "f09666b8b580d20e1059cfe964e7908a731ff019aedd1c9123eccbc65af3c860"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/cpu_check.py",
+      "bytes": 2480,
+      "sha256": "63f2287d24957388fb29a09f6014da81ed14686c298f2b67e9b8f6f1a7899ab2"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/familiar.json",
+      "bytes": 2226,
+      "sha256": "71dad63b9dc6e024d8c1719e2b53ed2e7c285e4c9e2e86d193e7e4b96d488c7b"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/historical-tests.json",
+      "bytes": 1655,
+      "sha256": "d37975fb7051c617a11fca9cde55a1d3c511ee2c272ced033bc1bc060208c6d8"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/input-audit.json",
+      "bytes": 7299,
+      "sha256": "c4b0dda7ac0d5d8724c52a918fbfc4b9ca6075da55504a1947afc9b6fe4312be"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/prepare_review.py",
+      "bytes": 2617,
+      "sha256": "704d2e89c0fec2e8d795547659e03c2f6bcea267f5367f0369865e5f4f2cdaa1"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/results.json",
+      "bytes": 73554,
+      "sha256": "7e86c083bfacf49ef1499e8d6daa2fdafe3644f57b649c3c24ca714a4917b3a6"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/run-integrity.json",
+      "bytes": 765,
+      "sha256": "46f735db6609c22f27a98538fbf5310136a5b7af6b60f9157256ace0f2c6c5a7"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/run_evaluation.py",
+      "bytes": 7913,
+      "sha256": "225faccea176c9e6dd0293706ebb8cd926b01d1b647084e82b1c591e7428c39a"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/summarize.py",
+      "bytes": 3267,
+      "sha256": "eeaa2532ddaf21d7ebb2ee7f8e0567b3641df14e1968d4d833e9f57f8f23d8de"
+    },
+    {
+      "path": "research/q2-lora-2026-10-01/verify_inputs.py",
+      "bytes": 8095,
+      "sha256": "7a345b128bc5a988919d7d00050b94abd7f35125ecb21289725b4eb2f1de9c24"
+    }
+  ]
+}
