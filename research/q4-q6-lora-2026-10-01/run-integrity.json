@@ -1,0 +1,34 @@
+{
+  "requests": [
+    {
+      "precision": "Q4_K_M",
+      "requests": 60,
+      "requested_scale_and_greedy_settings_verified": true,
+      "context_truncations": 0,
+      "prompt_re_evaluated_every_time": true
+    },
+    {
+      "precision": "Q6_K",
+      "requests": 60,
+      "requested_scale_and_greedy_settings_verified": true,
+      "context_truncations": 0,
+      "prompt_re_evaluated_every_time": true
+    }
+  ],
+  "sizes": {
+    "Q4_K_M": {
+      "model_bytes": 1107408544,
+      "adapter_bytes": 69757728,
+      "combined_bytes": 1177166272,
+      "reduction_vs_f16_percent": 65.8529987096496,
+      "complete_model_bits_per_base_weight": 5.149016157724242
+    },
+    "Q6_K": {
+      "model_bytes": 1417754272,
+      "adapter_bytes": 69757728,
+      "combined_bytes": 1487512000,
+      "reduction_vs_f16_percent": 56.850552558634895,
+      "complete_model_bits_per_base_weight": 6.59200228656586
+    }
+  }
+}

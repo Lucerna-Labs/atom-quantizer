@@ -1,0 +1,61 @@
+{
+  "at": "2026-10-01T22:38:24.814292+00:00",
+  "runtime_commit": "50f068ffffc3e0e4c9c2e4139281c6075224f429",
+  "source_audit": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/artifacts/q2-lora-2026-10-01/input-audit.json",
+  "checked_existing_files": {
+    "models/qwen3-1.7b-base-q2-lora-eval/Qwen3-1.7B-Base-F16.gguf": {
+      "bytes": 3447348896,
+      "sha256": "af87b6922a5d6cdc967cbe0a9ed7a36edf4a2bfa5f4f792b1875fc7dbf0f5dcf"
+    },
+    "models/qwen3-1.7b-base-q2-lora-eval/structural-primitive-lora-v0-2-F32.gguf": {
+      "bytes": 69757728,
+      "sha256": "3c99ba50a1c13afdba0e0d8fc2b78a59b38668d4df1fba192976f99effa8b7dc"
+    },
+    "/home/jesse/Desktop/Projects/llama.cpp/build/bin/llama-server": {
+      "bytes": 17920,
+      "sha256": "c7d1863230bc74840d78f2ea824978b071b6d0e7611c1fb25432ed01126e9c07"
+    },
+    "/home/jesse/Desktop/Projects/llama.cpp/build/bin/llama-quantize": {
+      "bytes": 17928,
+      "sha256": "54a38fcf2f40106e25459e7bbca3921b55d74268f00ce7de69871c2bc6245f60"
+    },
+    "research/q2-lora-2026-10-01/PROTOCOL.md": {
+      "bytes": 5474,
+      "sha256": "524a95ddc3981096546263d41d3e4ef35831199f0156a3208483304c083e7506"
+    },
+    "research/q2-lora-2026-10-01/cases.json": {
+      "bytes": 6721,
+      "sha256": "0a2a907c936b379daf3e852b46639c2966b882663f041bca12898ea683c93e9c"
+    },
+    "research/q2-lora-2026-10-01/familiar.json": {
+      "bytes": 2226,
+      "sha256": "71dad63b9dc6e024d8c1719e2b53ed2e7c285e4c9e2e86d193e7e4b96d488c7b"
+    }
+  },
+  "models": {
+    "Q4_K_M": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/models/qwen3-1.7b-base-q2-lora-eval/Qwen3-1.7B-Base-Q4_K_M.gguf",
+      "bytes": 1107408544,
+      "sha256": "95a5620e98f6be1a62e4863a555a01a71f51e7e7787ef6111d4cdd9890b0994a",
+      "tensor_types": {
+        "F32": 113,
+        "Q6_K": 29,
+        "Q4_K": 168
+      },
+      "tensor_elements": 1720574976
+    },
+    "Q6_K": {
+      "path": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer/models/qwen3-1.7b-base-q2-lora-eval/Qwen3-1.7B-Base-Q6_K.gguf",
+      "bytes": 1417754272,
+      "sha256": "64d9f8242995f3d1e1ac6f3eaa740bbd2adbb4047c58d100906781ef0b54856d",
+      "tensor_types": {
+        "F32": 113,
+        "Q6_K": 197
+      },
+      "tensor_elements": 1720574976
+    }
+  },
+  "protocol_sha256": "ecc9d5285ef03d15b6db61f0f56a570ded92a06c2a75910b14cf18613732a131",
+  "helper_sha256": "225faccea176c9e6dd0293706ebb8cd926b01d1b647084e82b1c591e7428c39a",
+  "script_sha256": "55b068be4b7314c4297d477cd653d256fc82dd4676c095962a1b29f7807b5130"
+}

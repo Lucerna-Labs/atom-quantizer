@@ -373,3 +373,25 @@ quantization. This adapter did not rescue this Q2_K build, and stopping failures
 remain. See research/q2-lora-2026-10-01/OUTCOME.md and the complete receipts in
 artifacts/q2-lora-2026-10-01. Protocol commits: 490b297, cbd4c5f; supplementary CPU
 precommit: 6c1d144.
+
+
+## 2026-10-01 - Matched Q4 and Q6 structural LoRA evaluation
+
+Extended the frozen Q2/F16 experiment on explicit user request. Same exact
+Qwen3-1.7B-Base, F32 runtime adapter, 24 fresh questions, six familiar probes,
+and generation settings. Fresh correctness fell from15/24 to8/24 at Q4_K_M
+and from19/24 to13/24 at Q6_K. Familiar scores rose5/6 to6/6 at both. Q4 gained
+two and lost nine fresh cases; Q6 gained three and lost nine. No correct adapter
+answer met all clean-output checks. Runtime no-adapter/off-on-off controls and
+all requested scale/settings checks passed. All owned servers stopped.
+
+Two baseline math04 completions exhausted384 tokens mid-calculation. A separately
+precommitted matched1024-token diagnostic let both baselines reach11 km/h; Q4
+with LoRA remained wrong and Q6 with LoRA retained its already-correct answer
+plus unrelated continuation. All four output prefixes matched the primary run.
+The original scores remain unchanged and the diagnostic stays separate.
+
+Lesson: this adapter's familiar-probe gains coexist with worse fresh-task accuracy
+at Q4 and Q6. Generation-budget effects must be identified separately from wrong
+answers. Evidence: research/q4-q6-lora-2026-10-01/OUTCOME.md and complete raw
+receipts under artifacts/q4-q6-lora-2026-10-01. Precommits: c31ba68, 9419e4d.

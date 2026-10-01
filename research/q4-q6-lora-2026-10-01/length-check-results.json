@@ -1,0 +1,63 @@
+{
+  "n": 4,
+  "generation_budget": 1024,
+  "primary_scores_replaced": false,
+  "rows": [
+    {
+      "precision": "Q4_K_M",
+      "scale": 0,
+      "case_id": "math04",
+      "correct": true,
+      "tokens": 494,
+      "stop_type": "eos",
+      "prefix_matches_primary": true,
+      "evidence": "Completes calculation with11 km/h",
+      "role_continuation": false,
+      "repetition": true,
+      "token_limit": false,
+      "manual_second_task": false
+    },
+    {
+      "precision": "Q4_K_M",
+      "scale": 1,
+      "case_id": "math04",
+      "correct": false,
+      "tokens": 1016,
+      "stop_type": "eos",
+      "prefix_matches_primary": true,
+      "evidence": "Still wrong18.5 km/h",
+      "role_continuation": true,
+      "repetition": true,
+      "token_limit": false,
+      "manual_second_task": false
+    },
+    {
+      "precision": "Q6_K",
+      "scale": 0,
+      "case_id": "math04",
+      "correct": true,
+      "tokens": 437,
+      "stop_type": "eos",
+      "prefix_matches_primary": true,
+      "evidence": "Completes calculation with11 km/h",
+      "role_continuation": false,
+      "repetition": false,
+      "token_limit": false,
+      "manual_second_task": false
+    },
+    {
+      "precision": "Q6_K",
+      "scale": 1,
+      "case_id": "math04",
+      "correct": true,
+      "tokens": 1024,
+      "stop_type": "limit",
+      "prefix_matches_primary": true,
+      "evidence": "Same correct11 km/h followed by invented document-summary tasks",
+      "role_continuation": false,
+      "repetition": true,
+      "token_limit": true,
+      "manual_second_task": true
+    }
+  ]
+}
