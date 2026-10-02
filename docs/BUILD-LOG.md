@@ -395,3 +395,30 @@ Lesson: this adapter's familiar-probe gains coexist with worse fresh-task accura
 at Q4 and Q6. Generation-budget effects must be identified separately from wrong
 answers. Evidence: research/q4-q6-lora-2026-10-01/OUTCOME.md and complete raw
 receipts under artifacts/q4-q6-lora-2026-10-01. Precommits: c31ba68, 9419e4d.
+
+
+## 2026-10-02 - Shared tensor storage and exact corrections
+
+Precommit a0efbd9. Complete272-tensor SmolLM D05 trial, five new self-contained
+encodings, three matched CPU inference replays. G0 exact decode and G1 physical
+byte accounting passed all profiles; G3 PPL remained17.4507. All three shared
+methods FAILED G2 against the stronger entropy control. Best control symbols
+reduced109251501 bytes to103157717 bytes (5.5778%) while preserving every raw
+record and complete decoded-model hash. Best shared role8 was107893246 bytes.
+Global exact-block dictionary inflated size to113559528 bytes.
+
+Original538060032 parameter bytes contained20224 repeated bytes at128-byte
+nonoverlapping blocks (0.00376%), all within tensors; no extra cross-tensor
+matches. Quantized16-code blocks repeated522 times among8404992, also within
+tensors. Global prototype residuals shrank, but12345514 bytes of references
+outweighed the saving. Lesson: symbol statistics yielded a verified lossless
+storage gain; literal repeated blocks and these prototype references did not.
+
+Five codec integrity tests passed. Separate physical audit checked1360 raw
+records, five native model exports, three PPL logs, complete bytes and fixed
+selection gates; another272-record isolated restore denied original-weight and
+calibration access. Existing app defaults/installed binary/native Atom crates
+remain unchanged. Operational experimental pack/unpack CLI and instructions:
+docs/SHARED_TENSOR_STORAGE.md. Report and evidence:
+research/shared-tensor-storage-2026-10-02/OUTCOME.md and
+artifacts/shared-tensor-storage-2026-10-02. No RAM/speed or generality claim.

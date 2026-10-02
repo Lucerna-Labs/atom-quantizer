@@ -1,0 +1,49 @@
+{
+  "python": "3.13.15",
+  "packages": {
+    "numpy": "2.5.2",
+    "gguf": "0.19.0",
+    "threadpoolctl": "3.6.0",
+    "zstandard": "0.25.0"
+  },
+  "zstd_library": [
+    1,
+    5,
+    7
+  ],
+  "zlib_library": "1.3.2",
+  "core_helper_tree_unchanged_from": "a0efbd9",
+  "core_helper_hashes": {
+    "experiments/full22/__init__.py": "b7a7e77737e75f8a25a249ad4d1d67e302d27da3f17c68a779be363e1589037e",
+    "experiments/full22/adaptive.py": "e82760f58d8369761e5a052992495c24e864879e75a1c7eec4766b2a580156b6",
+    "experiments/full22/additive.py": "8504fb778e4828c46d139922e8e13742131aa612c9114a15bf9a868bd3a7d596",
+    "experiments/full22/archive.py": "f7fcc5c64f9691a9fa75b8dfc7dd7b7232efa9b220ed74e9ea12b6074e2ce91f",
+    "experiments/full22/capture.py": "264f14d5e750ca74caac671815d3571d4c8c70a4609a4ad9aba2139b2d1fb167",
+    "experiments/full22/catalog.py": "e3fcb99f8dc0eb7fc88c68997c0ed808cda00830775e4b3925089f78c44018d7",
+    "experiments/full22/codec.py": "18a0b005d1ccc67ffe90dfaf1ac8d3ca00a382b8cfde7545b2bf3d7346de6a5f",
+    "experiments/full22/data.py": "116e90018adf80c059c08c8e112343e83ddc7357492454f66cb34b6e2fd779af",
+    "experiments/full22/gguf_weights.py": "071fcd391f89388543ea10f24abec648387fe705784b9600c95cf060db969ac2",
+    "experiments/full22/harness.py": "b4e8b876c6ebcdc5490c01f5d390359bbe1da706c6450382e16537a867f4ce0d",
+    "experiments/full22/lattice.py": "1413c688f01dd5057248d5c853d816257417e97493a1fb5bf0811228f1ddaa04",
+    "experiments/full22/native.py": "c28b4034f5666af52445f9627bb01bae98e017909a35c95f57328609b8fc4a67",
+    "experiments/full22/precision.py": "a197b55a3f8a39efb7bedc8e2fe254eb57063535d4ea248f07dc446753a99c8f",
+    "experiments/full22/records.py": "3faed80388a315eb70115f9349cc60d601f306d5103b243de3e2ea278786cfd9",
+    "experiments/full22/residual.py": "89ad3cc1065ad852691496423771ddc767fb509a8157b866fd47028e5d887b68",
+    "experiments/full22/reuse.py": "882355d86f34118e5384113f142555dde51feffc1f1d9af7561eb46710b66148",
+    "experiments/full22/scalar.py": "51e6d3d0417f7620f218c80eb66a4110b063393a2dc24de5914875266246b7de",
+    "experiments/full22/screen_cache.py": "21ad892556726ff6ae4461f3c401da3f799072149b50c69edb56570b9007cf78",
+    "experiments/full22/transforms.py": "dedb3c78607cbfb4f804a117eb76b8d080fad3fcbbe6c1e46828d190161bf813",
+    "experiments/full22/trellis.py": "bf2abb47ae406cf828aef4b9935925a7e9d22d5d7880a3e7d1bcb0d8ab15db9d"
+  },
+  "prototype_arithmetic_detail": {
+    "distance_arithmetic": "F32",
+    "centroid_sum_and_mean_arithmetic": "F64 before rounding to stored uint8",
+    "max_fit_vectors": 108032,
+    "max_symbol": 63,
+    "max_integer_sum": 6806016,
+    "max_sum_exact_in_f32": true,
+    "min_non_tie_distance_from_half_integer": 4.628258293838863e-06,
+    "max_f32_roundoff_below64": 1.9073486328125e-06,
+    "stored_integer_centroids_equivalent_to_f32_means": true
+  }
+}

@@ -1,0 +1,367 @@
+{
+  "root": "/home/jesse/Desktop/Projects/atom-quantizer/atom-quantizer",
+  "protocol_commit": "a0efbd9",
+  "trial_input_manifest": "artifacts/shared-tensor-storage-2026-10-02/manifest.json",
+  "files": [
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/audit.json",
+      "bytes": 1507,
+      "sha256": "0d3b3206ea28b45da9b2857f91571893d96363dcc25a201e181aa73729dc2a37"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/audit.log",
+      "bytes": 1507,
+      "sha256": "0d3b3206ea28b45da9b2857f91571893d96363dcc25a201e181aa73729dc2a37"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/baseline.ppl.json",
+      "bytes": 985,
+      "sha256": "21220dc3e5fdd3216cb1d4bb42b7bb0c8b30a08ad24f1198a91984b4b202bee7"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/baseline.ppl.log",
+      "bytes": 1597,
+      "sha256": "9c29e320241d383e2d4a3c36572fea4ee8abf630e799f1bdeeecdde3006c80ef"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/dependency-install.log",
+      "bytes": 76,
+      "sha256": "fc87537d169fa8d8ddcad7d76cbe8d133e1db15230b41af015f8b6cd19021780"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/exact16.a22",
+      "bytes": 109251501,
+      "sha256": "babcba3a01a8e03fffb1507b67da281f6af779aa8489c7aa2711804943233b5c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/exact16.gguf",
+      "bytes": 539846112,
+      "sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/exact16.native.log",
+      "bytes": 163,
+      "sha256": "8f48d6b78a47f63a6beca45882d1b80c55d5c0fbb6f78cc782c85b317d816b73"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/exact16.pack.json",
+      "bytes": 2862,
+      "sha256": "dfda8ec91da63aa0fc3b94f49f0b345e817ad6cc28f11db508e3a6a759f40084"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/exact16.tsh",
+      "bytes": 113559528,
+      "sha256": "1434d251fa6848efaa7b0364c672ffdef13259794826e93a325c3bcfb36b32f9"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/exact16.unpack.json",
+      "bytes": 188,
+      "sha256": "be06b885556b306a669efc3f93e3a281eab99b200b516aea84254f62102a2acb"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/exact16.unpack.trace",
+      "bytes": 385590,
+      "sha256": "4e12b4a2c99ac2c23ceca63d082bf814c780cdd55c87e3a26d468da8894430a2"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/global8.a22",
+      "bytes": 109251501,
+      "sha256": "babcba3a01a8e03fffb1507b67da281f6af779aa8489c7aa2711804943233b5c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/global8.gguf",
+      "bytes": 539846112,
+      "sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/global8.native.log",
+      "bytes": 163,
+      "sha256": "9333e34b10068bc15bb786034c086c307e0601be56706a262840b62f75499406"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/global8.pack.json",
+      "bytes": 3170,
+      "sha256": "9c48ce749430162c3f9b9a9bb3100e10139525b985202d98c59424b3535ccc1e"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/global8.tsh",
+      "bytes": 107942672,
+      "sha256": "2385167033b503d3fe939d28e3023ec947be0046a651ee03ba948761b3bab364"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/global8.unpack.json",
+      "bytes": 188,
+      "sha256": "8684c3e1893cbd1ab13f7f5a8bead1bf6fd4360d77a1458595cd79435c6ed0bf"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/global8.unpack.trace",
+      "bytes": 385590,
+      "sha256": "8540a4066b4ddcf2dbd05246f6fa54fb815435834003e80194e971ae7b7decfa"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/isolation/decode.log",
+      "bytes": 176,
+      "sha256": "62f1f013f2155db78d46651741525dd9328c9d19b099106de225e31c7bd0837b"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/isolation/model.a22",
+      "bytes": 109251501,
+      "sha256": "babcba3a01a8e03fffb1507b67da281f6af779aa8489c7aa2711804943233b5c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/isolation/model.tsh",
+      "bytes": 103157717,
+      "sha256": "5843447aa8bf4f57110155576d34dbbb4f7a9f88de94b2f6e9dcc3419baaaa9c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/manifest.json",
+      "bytes": 4580,
+      "sha256": "6f183cb0ea9814e4b21a5e51710c6ed549ac857bb42b36fad8b6cd11b871971c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/packed.a22",
+      "bytes": 109251501,
+      "sha256": "babcba3a01a8e03fffb1507b67da281f6af779aa8489c7aa2711804943233b5c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/packed.gguf",
+      "bytes": 539846112,
+      "sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/packed.native.log",
+      "bytes": 162,
+      "sha256": "c36c66e304a75e2513c13da5db9a42211e057a1e6dd3fdafba44f221fcfec383"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/packed.pack.json",
+      "bytes": 2495,
+      "sha256": "25e4088a876e5558227c14d9802ced3a5c66d186deb1018401fafbe37d930255"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/packed.tsh",
+      "bytes": 107509147,
+      "sha256": "4ec39f560db143996448ca182a4c2c6507b6a0fd52e7058aff0fafb9b4eeb933"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/packed.unpack.json",
+      "bytes": 188,
+      "sha256": "ac21b9ffdf7cdb98783bae7ea322a8e546fc8ecc6ae74de61efb17fc0e30881b"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/packed.unpack.trace",
+      "bytes": 385579,
+      "sha256": "fe07fe8890290a4f42b200c967a3e8b917a0482ef9993116b416d1be8a237216"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/progress.json",
+      "bytes": 2306,
+      "sha256": "54959b725aed66732ad2f581564d5836d5d692c7bf0a7bf6687309fd0cee1356"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.a22",
+      "bytes": 109251501,
+      "sha256": "babcba3a01a8e03fffb1507b67da281f6af779aa8489c7aa2711804943233b5c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.gguf",
+      "bytes": 539846112,
+      "sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.native.log",
+      "bytes": 161,
+      "sha256": "4ac3bb5b4abeac35a06ef5752c165c5bfd4d9c5e651ec1695ec94b39812f1c3e"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.pack.json",
+      "bytes": 10252,
+      "sha256": "6ad8e02bcb79d9b13ecd77b8931dd30c92c3d29b6f7d67810c93768ff2cd6e8e"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.ppl.json",
+      "bytes": 976,
+      "sha256": "9196336254c6b2dcca30a4430eb5e760731b5abba333778ee1f37151eabfe6a3"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.ppl.log",
+      "bytes": 1597,
+      "sha256": "4c49c6b1a35464cfe59912c925f8a2f41b4a93536d88fba389eeaae2c7f7ec5c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.tsh",
+      "bytes": 107893246,
+      "sha256": "d972bcfbef4ce3c94f22744172f358fb1f412a03173beec13bb1afcac7c807a5"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.unpack.json",
+      "bytes": 186,
+      "sha256": "0831247ae20d5240ddcf227334837e16c2f9e278190efdaf61d789b4912e9797"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/role8.unpack.trace",
+      "bytes": 385568,
+      "sha256": "b7718df09a9a55d7a1b4e419db3830d5121564c79cde31804974f7cd59213003"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/selection.json",
+      "bytes": 2679,
+      "sha256": "9953d7919ce99064ce92923467c0d83e484eee335eb199f527a3943ab483aefe"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/source-snapshot/PROTOCOL.md",
+      "bytes": 6917,
+      "sha256": "b6d4d06a6656da787622c8a69cf63a0a8ff50d0547dbf789cfab500b653c37f7"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/source-snapshot/shared_tensor_storage.py",
+      "bytes": 19352,
+      "sha256": "f6d573bf0c45f1bd5144c04bf83be82ea613d541d2f0a9f2ee4189f9d18f9964"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/source-snapshot/shared_tensor_survey.py",
+      "bytes": 4881,
+      "sha256": "1053e00b2b13f7be1e01c4487a12c14a528a373a74d5efdba7cf19dca86568d1"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/source-snapshot/shared_tensor_trial.py",
+      "bytes": 9054,
+      "sha256": "741291750698f6aaea2b03e9ad08c0bd23a2c92e4961f41612a6dd67827d92c8"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/source-snapshot/test_shared_tensor_storage.py",
+      "bytes": 5963,
+      "sha256": "c20c691a88a52a70129d30e97d9ef6acad5fd535dab5859827bf230a3eb6da2a"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/summary.json",
+      "bytes": 11487,
+      "sha256": "e67e73baf0edb6b7a598b8ca32b77895b1147cf8d991eb7bc3370b0cebdc2dbe"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/survey.json",
+      "bytes": 4706,
+      "sha256": "4207663dc650fd843388276bba30b3a459680ded2794e78d55102af1c17f1500"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/survey.log",
+      "bytes": 2303,
+      "sha256": "91fe6ee243060d606358f5b29cf555c97fa495bfde0a601154193c980b1fb904"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.a22",
+      "bytes": 109251501,
+      "sha256": "babcba3a01a8e03fffb1507b67da281f6af779aa8489c7aa2711804943233b5c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.gguf",
+      "bytes": 539846112,
+      "sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.native.log",
+      "bytes": 163,
+      "sha256": "a67c38f6bf7094648e4776a376edaca9e47f687f339ae0364bc484e3c0354309"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.pack.json",
+      "bytes": 2498,
+      "sha256": "6ec5f575f9b10b7e0c867521fdb283432b5f362bfb914d937ed53d77f2382354"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.ppl.json",
+      "bytes": 981,
+      "sha256": "6f76f2fe4723f253f96e767526ff353ed404df0c1bc8d675252da324cff31e0c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.ppl.log",
+      "bytes": 1597,
+      "sha256": "65d90491f43dddf5c6747f770383ee4568a1d8562d866d8c21acae17903b0ff2"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.tsh",
+      "bytes": 103157717,
+      "sha256": "5843447aa8bf4f57110155576d34dbbb4f7a9f88de94b2f6e9dcc3419baaaa9c"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.unpack.json",
+      "bytes": 187,
+      "sha256": "d9d70dd5bf4be00da5ee47d49c6c806d8b238ab3e9175f45fcc00fddd9906d34"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/symbols.unpack.trace",
+      "bytes": 385590,
+      "sha256": "e0dc6e70492ff4edb17c55cb9b5e0d50755a0e2449d67590139570d266a3aef6"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/trial.log",
+      "bytes": 392,
+      "sha256": "9d98b4c35fcf328ea204715839f46fa4c4fd84eac02da4f58e62fc544d706abe"
+    },
+    {
+      "path": "artifacts/shared-tensor-storage-2026-10-02/unit-tests.log",
+      "bytes": 947,
+      "sha256": "6681d91cf08a54ccf8de89c43000e65e14eafe7c26ae839391e7df4a42b339ba"
+    },
+    {
+      "path": "docs/SHARED_TENSOR_STORAGE.md",
+      "bytes": 3740,
+      "sha256": "0d63680175f488229ff7b03eee33996d75d1107689934833e13c078e6bae5a58"
+    },
+    {
+      "path": "experiments/audit_shared_tensor_storage.py",
+      "bytes": 6687,
+      "sha256": "466bb238d48779144d77474893c4cc3d3f333e377fba77da684cb7c7be8f2ea4"
+    },
+    {
+      "path": "experiments/requirements-shared-storage.txt",
+      "bytes": 18,
+      "sha256": "da56c02977e00d88d897af40d227d773822aa7134d30e1d40c68e1518d666026"
+    },
+    {
+      "path": "experiments/shared_tensor_storage.py",
+      "bytes": 19352,
+      "sha256": "f6d573bf0c45f1bd5144c04bf83be82ea613d541d2f0a9f2ee4189f9d18f9964"
+    },
+    {
+      "path": "experiments/shared_tensor_survey.py",
+      "bytes": 4881,
+      "sha256": "1053e00b2b13f7be1e01c4487a12c14a528a373a74d5efdba7cf19dca86568d1"
+    },
+    {
+      "path": "experiments/shared_tensor_trial.py",
+      "bytes": 9054,
+      "sha256": "741291750698f6aaea2b03e9ad08c0bd23a2c92e4961f41612a6dd67827d92c8"
+    },
+    {
+      "path": "research/shared-tensor-storage-2026-10-02/AUDIT.json",
+      "bytes": 1507,
+      "sha256": "0d3b3206ea28b45da9b2857f91571893d96363dcc25a201e181aa73729dc2a37"
+    },
+    {
+      "path": "research/shared-tensor-storage-2026-10-02/OUTCOME.md",
+      "bytes": 7948,
+      "sha256": "7d942cdf049b1f3cd9781cc10e00ea58fcb2114514f4061b6407242c3b0294ea"
+    },
+    {
+      "path": "research/shared-tensor-storage-2026-10-02/PROTOCOL.md",
+      "bytes": 6917,
+      "sha256": "b6d4d06a6656da787622c8a69cf63a0a8ff50d0547dbf789cfab500b653c37f7"
+    },
+    {
+      "path": "research/shared-tensor-storage-2026-10-02/RUNTIME.json",
+      "bytes": 2862,
+      "sha256": "4146375ea3dabac943ec1e9929805b75fbb9a9f88f0907f008caed208c6c0e23"
+    },
+    {
+      "path": "research/shared-tensor-storage-2026-10-02/SUMMARY.json",
+      "bytes": 11487,
+      "sha256": "e67e73baf0edb6b7a598b8ca32b77895b1147cf8d991eb7bc3370b0cebdc2dbe"
+    },
+    {
+      "path": "tests/test_shared_tensor_storage.py",
+      "bytes": 5963,
+      "sha256": "c20c691a88a52a70129d30e97d9ef6acad5fd535dab5859827bf230a3eb6da2a"
+    }
+  ]
+}

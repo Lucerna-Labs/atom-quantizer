@@ -1,0 +1,42 @@
+{
+  "status": "MEASURED",
+  "raw_record_comparisons": 1360,
+  "standalone_extra_control_records": 272,
+  "profiles": {
+    "packed": {
+      "raw_records_identical": 272,
+      "physical_bytes": 107509147,
+      "compressed_stream_bytes": 107175249,
+      "decoded_sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    "symbols": {
+      "raw_records_identical": 272,
+      "physical_bytes": 103157717,
+      "compressed_stream_bytes": 102816879,
+      "decoded_sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    "exact16": {
+      "raw_records_identical": 272,
+      "physical_bytes": 113559528,
+      "compressed_stream_bytes": 113215319,
+      "decoded_sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    "global8": {
+      "raw_records_identical": 272,
+      "physical_bytes": 107942672,
+      "compressed_stream_bytes": 107573189,
+      "decoded_sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    },
+    "role8": {
+      "raw_records_identical": 272,
+      "physical_bytes": 107893246,
+      "compressed_stream_bytes": 107510794,
+      "decoded_sha256": "4c9d806f45ec68dda196a966421857a7ff6d21c96e1dfe2393b378c82a2552d8"
+    }
+  },
+  "matched_inference_runs": 3,
+  "perplexity": 17.4507,
+  "no_original_data_access": "Fresh process, isolated working directory, original model and all calibration opens denied.",
+  "selected_shared": null,
+  "best_control": "symbols"
+}

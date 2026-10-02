@@ -44,6 +44,7 @@ This is an Atom-lineage project: small, measurable primitives cross domain bound
 - `decode model.oq --out new.gguf` restores a complete dense-source model without its original weights. F32/F16/BF16 output rounding is included in candidate measurement.
 - `apply-packed` applies a verified A22-2 matrix directly with lower retained weight memory. It preserves decoded-weight arithmetic but was slower than dense controls in the measured CPU trial. See [usage and measured tradeoffs](docs/PACKED_OPERATORS.md).
 - The separate `atom-quantizer-q2` crate explores more aggressive Composer 2 stacks without enlarging the main codec crate.
+- Optional [lossless storage after quantization](docs/SHARED_TENSOR_STORAGE.md) reduced the complete accepted SmolLM archive by 5.58% with byte-identical decoded weights and unchanged measured perplexity. Shared-block/prototype candidates did not beat the symbol-coding control; the command remains experimental.
 
 ## Evidence, with the important caveat
 
