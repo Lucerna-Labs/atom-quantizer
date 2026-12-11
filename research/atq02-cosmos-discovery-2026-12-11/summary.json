@@ -1,0 +1,72 @@
+{
+  "base_delta": 1.0399999618530273,
+  "gates": {
+    "G1_INVARIANTS": true,
+    "G2_ZERO_DEAD_DOMAINS": true,
+    "G3_JAW_DROPPING_VS_TRADITIONAL": false,
+    "G4_BEATS_FLAT_E8_CONTROL": false,
+    "dead_domains": []
+  },
+  "highlights": {
+    "S1_Cosmos_OrderA_200": {
+      "bpw": 2.031438191731771,
+      "mat_cos": 0.9622102166960963,
+      "swiglu_cos": 0.8894514121122122,
+      "swiglu_nmse": 0.20923689495725326
+    },
+    "S1_NoAtom_Flat_E8": {
+      "bpw": 2.052409807840983,
+      "mat_cos": 0.9632776439027203,
+      "swiglu_cos": 0.8928662817096436,
+      "swiglu_nmse": 0.2032201550746368
+    },
+    "S2_Shared_Cosmos_OrderA_200": {
+      "bpw": 2.029356002807617,
+      "mat_cos": 0.9618610648635585,
+      "swiglu_cos": 0.9010968619885721
+    },
+    "S3_Attn_Cosmos_OrderA_200": {
+      "bpw": 2.0343831380208335,
+      "mat_cos": 0.9620316475181625,
+      "out_cos": 0.958727410961949
+    }
+  },
+  "num_experts": 4,
+  "parent_peak_rss_mib": 1374.08984375,
+  "suite4": {
+    "quant": {
+      "chunks_written": 6647,
+      "compression_vs_fp8": 4.0431649904886715,
+      "effective_bpw": 2.032113729594694,
+      "elapsed_sec": 137.697197176,
+      "escapes": 41,
+      "max_chem_err": 0.0,
+      "max_herm_err": 0.0,
+      "max_kraus_err": 3.270787130090365e-15,
+      "max_metab_err": 1.7763568394002505e-14,
+      "max_simplex_err": 7.105427357601002e-15,
+      "max_trace_err": 2.220446049250313e-16,
+      "max_unitary_err": 1.5228943756768065e-7,
+      "mib_per_sec": 37.152787855260094,
+      "min_eig_seen": 0.13073964473650748,
+      "out_bytes": 1326767905,
+      "peak_rss_mib": 30.36328125,
+      "shard_name": "model-00031-of-00062.safetensors",
+      "source_bytes": 5364341544,
+      "tensors_2d": 618,
+      "tensors_raw": 13,
+      "total_params": 5223203350
+    },
+    "skipped": false,
+    "verify": {
+      "chunks_verified": 6647,
+      "file_bytes": 1326767905,
+      "format": "ATQ2",
+      "peak_rss_mib": 19.23046875,
+      "tensors_2d": 618,
+      "tensors_raw": 13,
+      "total_params": 5223203350
+    }
+  },
+  "threads": 24
+}

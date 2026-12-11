@@ -1,0 +1,5 @@
+[package]
+name = "cosmos-field-principles"
+version = "0.1.0"
+edition = "2021"
+description = "Pure no_std zero-dependency cross-domain physical, geometric, quantum-information, chemical, biological, astrophysical, and cognitive first principles."

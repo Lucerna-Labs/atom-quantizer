@@ -21,7 +21,7 @@
 #[cfg(feature = "cuda")]
 use atom_quantizer::cuda_backend;
 use atom_quantizer::encoded::{EncodedTensor, Payload, Transform};
-use atom_quantizer::{a22, allocation, atq, atq_bench, calibration};
+use atom_quantizer::{a22, allocation, atq, atq_bench, calibration, cosmos_bench};
 use atom_quantizer::{gguf, metrics, oq, stacks, wq};
 
 use wq::{cosine, encode_with, WqConfig};
@@ -571,6 +571,27 @@ fn main() {
         match atq_bench::run_bench_atq(&args[2..]) {
             Ok(report) => println!("{report}"),
             Err(error) => fail(&format!("bench-atq failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("bench-cosmos") {
+        match cosmos_bench::run_bench_cosmos(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("bench-cosmos failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("quant-cosmos-shard") {
+        match cosmos_bench::run_quant_cosmos_shard(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("quant-cosmos-shard failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("verify-cosmos") {
+        match cosmos_bench::run_verify_cosmos(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("verify-cosmos failed: {error}")),
         }
         return;
     }

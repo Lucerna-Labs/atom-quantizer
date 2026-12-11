@@ -1,0 +1,8 @@
+[package]
+name = "cosmos-field-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Observation-only no_std orchestrator for persistent multi-domain cosmos-field compositions."
+
+[dependencies]
+cosmos-field-principles = { path = "../cosmos-field-principles" }

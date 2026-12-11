@@ -1,0 +1,105 @@
+//! Pure `#![no_std]` zero-dependency cross-domain physical, geometric, string-lattice,
+//! quantum-information, chemical, biological, astrophysical, and cognitive first principles.
+//! Rule 1: intrinsic laws and conservation invariants only; zero task targets or policies.
+
+#![no_std]
+
+pub mod living_domains;
+pub mod math;
+pub mod space_fold;
+
+pub use living_domains::{ChaosMode, CosmosState, QuantumBaseMode, ThermalRegime, CLONES, METAB_TOTAL};
+pub use space_fold::{
+    apply_anyon_braid, apply_mera_disentangler, apply_rf_airy_dispersion,
+    apply_spacetime_exchange, apply_torus_fold, e8_shell_index, nearest_d8, nearest_e8,
+    project_simplex_floored, relative_norm_err_f32, SLOTS,
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::math::fabs;
+
+    #[test]
+    fn e8_lattice_nearest_point_and_shell_invariants() {
+        // Known shell-1 integer root (1, -1, 0..0) -> shell m = 1
+        let (q1, k1) = nearest_e8([1.05, -0.98, 0.02, -0.01, 0.03, 0.0, -0.02, 0.01]);
+        assert_eq!(e8_shell_index(&k1), 1);
+        assert_eq!(k1, [2, -2, 0, 0, 0, 0, 0, 0]);
+        assert!((q1[0] - 1.0).abs() < 1e-12 && (q1[1] + 1.0).abs() < 1e-12);
+
+        // Known shell-1 half-integer spinor root (0.5, ..., 0.5) -> shell m = 1
+        let (q2, k2) = nearest_e8([0.52, 0.48, 0.51, 0.49, 0.53, 0.47, 0.50, 0.51]);
+        assert_eq!(e8_shell_index(&k2), 1);
+        assert_eq!(k2, [1, 1, 1, 1, 1, 1, 1, 1]);
+        assert!((q2[0] - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn unitary_space_folding_operators_are_exact_isometries_with_exact_inverse() {
+        let mut v = [0.0f32; 256];
+        for i in 0..256 {
+            v[i] = ((i as f32) * 0.173).sin() + 0.5 * ((i as f32) * 0.071).cos();
+        }
+        let orig = v;
+        let mut angles = [0.0f64; SLOTS];
+        for i in 0..SLOTS {
+            angles[i] = 0.4 * ((i as f64) * 0.37 - 1.5);
+        }
+
+        apply_mera_disentangler(&mut v, &angles, false);
+        apply_spacetime_exchange(&mut v, &angles, false);
+        apply_torus_fold(&mut v, 7, false);
+        apply_anyon_braid(&mut v, &angles, false);
+        apply_rf_airy_dispersion(&mut v, &angles, false);
+
+        assert!(relative_norm_err_f32(&orig, &v) < 1e-5);
+
+        apply_rf_airy_dispersion(&mut v, &angles, true);
+        apply_anyon_braid(&mut v, &angles, true);
+        apply_torus_fold(&mut v, 7, true);
+        apply_spacetime_exchange(&mut v, &angles, true);
+        apply_mera_disentangler(&mut v, &angles, true);
+
+        let max_err = orig
+            .iter()
+            .zip(v.iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
+        assert!(max_err < 1e-5, "inverse fold error {max_err}");
+    }
+
+    #[test]
+    fn cosmos_state_conserves_all_invariants_across_cycles() {
+        let mut st = CosmosState::new(77);
+        let mut va = [0.0; SLOTS];
+        let mut vb = [0.0; SLOTS];
+        for i in 0..SLOTS {
+            va[i] = 0.5 + ((i * 5) % 9) as f64 * 0.25;
+            vb[i] = if i == 3 || i == 11 { 5.2 } else { 0.4 + 0.05 * (i as f64) };
+        }
+        for _ in 0..6 {
+            st.apply_perception(&va, &vb, false);
+            st.apply_qit_top(QuantumBaseMode::QuantumDerived);
+            st.apply_info_theory();
+            st.apply_immune(QuantumBaseMode::QuantumDerived);
+            st.apply_bio_vein();
+            st.apply_chemistry();
+            st.apply_astro_virial();
+            st.apply_mechanics(QuantumBaseMode::QuantumDerived);
+            st.apply_cognition();
+            st.apply_thermo(ThermalRegime::HotColdCycle, QuantumBaseMode::QuantumDerived);
+            st.apply_chaos(ChaosMode::DualLow015, QuantumBaseMode::QuantumDerived);
+            st.apply_qit_bottom(QuantumBaseMode::QuantumDerived, true);
+        }
+        st.validate().unwrap();
+        assert!(st.max_trace_err < 1e-12);
+        assert!(st.max_herm_err < 1e-12);
+        assert!(st.max_kraus_err < 1e-12);
+        assert!(st.max_chem_err < 1e-12);
+        assert!(st.max_metab_err < 1e-12);
+        assert!(st.max_simplex_err < 1e-12);
+        assert!(st.min_eig_seen >= -1e-10);
+        assert!(fabs(st.conformal_metric.iter().sum::<f64>() - (SLOTS as f64)) < 1e-12);
+    }
+}

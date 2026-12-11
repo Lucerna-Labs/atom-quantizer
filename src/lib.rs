@@ -9,6 +9,8 @@ pub mod allocation;
 pub mod atq;
 pub mod atq_bench;
 pub mod calibration;
+pub mod cosmos_bench;
+pub mod cosmos_codec;
 #[cfg(feature = "cuda")]
 pub mod cuda_backend;
 pub mod encoded;
