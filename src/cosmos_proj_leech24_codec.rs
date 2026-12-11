@@ -268,6 +268,122 @@ impl ProjectiveMetric {
         }
         Self::from_spd(&h_prime, n, damp_rel, threads)
     }
+
+    /// Saves a precomputed `ProjectiveMetric` (`uh`, `schur_imp`, `k_blocks`) to a binary cache
+    /// file so multi-GPU workers reuse the exact data-free `embed_tokens` Riemannian metric.
+    pub fn save_cache(&self, path: &Path) -> Result<(), String> {
+        let tmp = path.with_extension("pm.tmp");
+        let f = File::create(&tmp).map_err(|e| format!("create {}: {e}", tmp.display()))?;
+        let mut w = BufWriter::with_capacity(4 << 20, f);
+        w.write_all(b"PM05").map_err(|e| e.to_string())?;
+        w.write_all(&(self.dim as u64).to_le_bytes()).map_err(|e| e.to_string())?;
+        w.write_all(&self.damp_rel.to_le_bytes()).map_err(|e| e.to_string())?;
+        w.write_all(&self.rmt_tau.to_le_bytes()).map_err(|e| e.to_string())?;
+        w.write_all(&(self.k_blocks.len() as u64).to_le_bytes()).map_err(|e| e.to_string())?;
+        for &v in &self.uh {
+            w.write_all(&v.to_le_bytes()).map_err(|e| e.to_string())?;
+        }
+        for &v in &self.schur_imp {
+            w.write_all(&v.to_le_bytes()).map_err(|e| e.to_string())?;
+        }
+        for kb in &self.k_blocks {
+            w.write_all(&(kb.len() as u64).to_le_bytes()).map_err(|e| e.to_string())?;
+            for &v in kb {
+                w.write_all(&v.to_le_bytes()).map_err(|e| e.to_string())?;
+            }
+        }
+        w.flush().map_err(|e| e.to_string())?;
+        drop(w);
+        fs::rename(&tmp, path).map_err(|e| format!("rename {}: {e}", path.display()))?;
+        Ok(())
+    }
+
+    /// Loads a cached `ProjectiveMetric` saved by `save_cache`.
+    pub fn load_cache(path: &Path) -> Result<Self, String> {
+        let f = File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+        let mut r = BufReader::with_capacity(4 << 20, f);
+        let mut magic = [0u8; 4];
+        r.read_exact(&mut magic).map_err(|e| e.to_string())?;
+        if &magic != b"PM05" {
+            return Err("bad ProjectiveMetric cache magic".into());
+        }
+        let mut b8 = [0u8; 8];
+        r.read_exact(&mut b8).map_err(|e| e.to_string())?;
+        let dim = u64::from_le_bytes(b8) as usize;
+        r.read_exact(&mut b8).map_err(|e| e.to_string())?;
+        let damp_rel = f64::from_le_bytes(b8);
+        r.read_exact(&mut b8).map_err(|e| e.to_string())?;
+        let rmt_tau = f64::from_le_bytes(b8);
+        r.read_exact(&mut b8).map_err(|e| e.to_string())?;
+        let nb = u64::from_le_bytes(b8) as usize;
+
+        let rd_f64_vec = |rd: &mut BufReader<File>, len: usize| -> Result<Vec<f64>, String> {
+            let mut raw = vec![0u8; len * 8];
+            rd.read_exact(&mut raw).map_err(|e| e.to_string())?;
+            let mut out = Vec::with_capacity(len);
+            for chunk in raw.chunks_exact(8) {
+                out.push(f64::from_le_bytes(chunk.try_into().unwrap()));
+            }
+            Ok(out)
+        };
+        let uh = rd_f64_vec(&mut r, dim * dim)?;
+        let schur_imp = rd_f64_vec(&mut r, dim)?;
+        let mut k_blocks = Vec::with_capacity(nb);
+        for _ in 0..nb {
+            r.read_exact(&mut b8).map_err(|e| e.to_string())?;
+            let kl = u64::from_le_bytes(b8) as usize;
+            k_blocks.push(rd_f64_vec(&mut r, kl)?);
+        }
+        Ok(Self {
+            dim,
+            damp_rel,
+            is_identity: false,
+            uh,
+            u_inv: Vec::new(),
+            schur_imp,
+            k_blocks,
+            rmt_tau,
+        })
+    }
+}
+
+/// Optional device accelerator for the `ATQ-05` `24D` `Lambda_24` + Helmholtz (+ Oblique) inner loop.
+/// Keeps `cosmos_proj_leech24_codec` 100% pure Rust with zero GPU linkage.
+pub trait Atq5LatticeAccel {
+    #[allow(clippy::too_many_arguments)]
+    fn quantize_flat(
+        &mut self,
+        work: &[f32],
+        block_delta: &[f32],
+        block_hg: &[f32],
+        block_temp: &[f32],
+        shell_entropy: &[f32],
+        c_rows: usize,
+        cols: usize,
+        num_blocks: usize,
+        g_est: f32,
+        use_helmholtz: bool,
+    ) -> Result<(Vec<i16>, Vec<u16>, Vec<f32>, Vec<f32>), String>;
+
+    #[allow(clippy::too_many_arguments)]
+    fn quantize_oblique(
+        &mut self,
+        work: &[f32],
+        block_delta: &[f32],
+        block_hg: &[f32],
+        block_temp: &[f32],
+        shell_entropy: &[f32],
+        c_rows: usize,
+        cols: usize,
+        num_blocks: usize,
+        g_loop: f32,
+        damp_fb: f32,
+        use_helmholtz: bool,
+        stride_r: usize,
+    ) -> Result<(Vec<i16>, Vec<u16>, f64, f64), String>;
+
+    /// Returns the `dim` (`cols`) currently uploaded in VRAM for oblique projection, if any.
+    fn oblique_dim(&self) -> Option<usize>;
 }
 
 /// Blocked parallel Reverse-Cholesky (`H_d = U_H * U_H^T`, upper-triangular `U_H`).
@@ -889,8 +1005,66 @@ impl Atq5Matrix {
 
 // ─────────────────────── Chunk & Matrix Projective Encoding ───────────────────────
 
+fn rank_gpu_fibers_par(
+    out_z: &[i16],
+    out_meta: &[u16],
+    num_blocks: usize,
+    c_rows: usize,
+    threads: usize,
+) -> (Vec<(u8, u128)>, Vec<[i16; 24]>) {
+    let tbl = leech24_tables();
+    let nw = threads.clamp(1, 24).min(num_blocks.max(1));
+    let bpw = num_blocks.div_ceil(nw);
+    let mut parts: Vec<(Vec<(u8, u128)>, Vec<[i16; 24]>)> = Vec::with_capacity(nw);
+    std::thread::scope(|s| {
+        let mut hs = Vec::with_capacity(nw);
+        for tid in 0..nw {
+            let bs0 = tid * bpw;
+            if bs0 >= num_blocks {
+                continue;
+            }
+            let bs1 = (bs0 + bpw).min(num_blocks);
+            hs.push(s.spawn(move || {
+                let f0 = bs0 * c_rows;
+                let f1 = bs1 * c_rows;
+                let mut items = Vec::with_capacity(f1 - f0);
+                let mut escs = Vec::new();
+                let mut z32 = [0i32; 24];
+                for fid in f0..f1 {
+                    let zs = &out_z[fid * 24..(fid + 1) * 24];
+                    for j in 0..24 {
+                        z32[j] = zs[j] as i32;
+                    }
+                    let meta = out_meta[fid];
+                    let half = ((meta >> 12) & 1) as u8;
+                    let mog = meta & 0x0FFF;
+                    if let Some((m_u, idx)) = tbl.rank_ext(&z32, half, mog) {
+                        items.push((m_u as u8, idx));
+                    } else {
+                        items.push((LEECH_EXT_ESCAPE_SYM as u8, 0));
+                        let mut e24 = [0i16; 24];
+                        e24.copy_from_slice(zs);
+                        escs.push(e24);
+                    }
+                }
+                (items, escs)
+            }));
+        }
+        for h in hs {
+            parts.push(h.join().unwrap());
+        }
+    });
+    let mut final_items = Vec::with_capacity(num_blocks * c_rows);
+    let mut final_escapes = Vec::new();
+    for (it, es) in parts {
+        final_items.extend_from_slice(&it);
+        final_escapes.extend_from_slice(&es);
+    }
+    (final_items, final_escapes)
+}
+
 #[allow(clippy::too_many_arguments)]
-fn encode_chunk_atq5_with_metric(
+pub fn encode_chunk_atq5_with_metric_accel(
     w_chunk: &[f32],
     start_row: usize,
     c_rows: usize,
@@ -901,18 +1075,22 @@ fn encode_chunk_atq5_with_metric(
     row_phase_fixed: usize,
     metric_folded: &ProjectiveMetric,
     threads: usize,
+    mut accel: Option<&mut dyn Atq5LatticeAccel>,
 ) -> Result<(Atq5Chunk, Option<CosmosObservation>, f64), String> {
     if cols % 16 != 0 {
         return Err(format!("cols {cols} must be a multiple of 16"));
     }
     let tbl = leech24_tables();
 
+    let prof = std::env::var_os("ATQ5_PROFILE").is_some();
+    let t_start = std::time::Instant::now();
     let mut work = w_chunk.to_vec();
     let bec = if cfg.enable_bec && cfg.use_cosmos_engine {
         extract_bec_modes_24(&mut work, c_rows, cols, 10, threads)
     } else {
         BecCondensate24::default()
     };
+    let t_bec = t_start.elapsed().as_secs_f64() * 1000.0;
     let bec_bpw = ((bec.wire_bytes() as f64) * 8.0) / ((c_rows * cols).max(1) as f64);
 
     let sq: f64 = work.iter().map(|&x| (x as f64) * (x as f64)).sum();
@@ -988,8 +1166,9 @@ fn encode_chunk_atq5_with_metric(
         let cpw = cols.div_ceil(nw);
         let eng_snap = engine.clone();
         let ca_copy = col_angles;
-        // Left-unitary `SpaceFold + RF Dispersion` (`W' = Q_left * W`): acts along output rows
-        // for every input column in parallel so input Riemannian metric `H` stays 100% invariant!
+        // Cache-blocked Left-Unitary `SpaceFold + RF Dispersion` (`W' = Q_left * W`):
+        // gathers 16 adjacent columns per L1 cache line into an L1-resident `[16][c_rows]` tile,
+        // runs `transform_manifold` on contiguous vectors, and writes contiguous 16-float rows!
         let mut col_parts: Vec<(usize, Vec<f32>)> = Vec::with_capacity(nw);
         let work_ref = &work;
         std::thread::scope(|s| {
@@ -1004,16 +1183,33 @@ fn encode_chunk_atq5_with_metric(
                 hs.push(s.spawn(move || {
                     let take = c1 - c0;
                     let mut local = vec![0.0f32; c_rows * take];
-                    let mut col_buf = vec![0.0f32; c_rows];
-                    for lc in 0..take {
+                    const TILE: usize = 16;
+                    let mut tile = vec![0.0f32; TILE * c_rows];
+                    let mut lc = 0usize;
+                    while lc < take {
+                        let w_tile = TILE.min(take - lc);
                         let gc = c0 + lc;
                         for r in 0..c_rows {
-                            col_buf[r] = work_ref[r * cols + gc];
+                            let src = &work_ref[r * cols + gc..r * cols + gc + w_tile];
+                            for k in 0..w_tile {
+                                tile[k * c_rows + r] = src[k];
+                            }
                         }
-                        eng_ref.transform_manifold(&mut col_buf, &ca_copy, row_phase_fixed, false);
+                        for k in 0..w_tile {
+                            eng_ref.transform_manifold(
+                                &mut tile[k * c_rows..(k + 1) * c_rows],
+                                &ca_copy,
+                                row_phase_fixed,
+                                false,
+                            );
+                        }
                         for r in 0..c_rows {
-                            local[r * take + lc] = col_buf[r];
+                            let dst = &mut local[r * take + lc..r * take + lc + w_tile];
+                            for k in 0..w_tile {
+                                dst[k] = tile[k * c_rows + r];
+                            }
                         }
+                        lc += w_tile;
                     }
                     (c0, local)
                 }));
@@ -1035,6 +1231,7 @@ fn encode_chunk_atq5_with_metric(
                 ((post_norm_sq.sqrt() - pre_norm_sq.sqrt()).abs()) / pre_norm_sq.sqrt();
         }
     }
+    let t_fold = t_start.elapsed().as_secs_f64() * 1000.0;
 
     // Per-block Conformal Riemannian Water-Filling (`block_imp[b] = mean Schur importance on block b`)
     let num_blocks = cols.div_ceil(24);
@@ -1054,15 +1251,11 @@ fn encode_chunk_atq5_with_metric(
     let mut flatness_scale = 1.0f64;
     if cfg.riemannian_alpha > 0.0 && !metric_folded.is_identity {
         let kappa = riemannian_spectral_flatness(&block_imp);
-        // Smoothly taper water-filling on near-flat spectra (`kappa -> 1.0`) to prevent
-        // finite-sample Gram variance from perturbing flat downstream matrices.
         let curv_gate = ((1.0 - kappa) / 0.12).clamp(0.0, 1.0);
         let alpha_eff = cfg.riemannian_alpha * curv_gate;
         if alpha_eff > 1.0e-6 {
             conformal_riemannian_waterfill(&block_imp, alpha_eff, 0.45, 2.50, &mut riemann_scale);
         }
-        // Reinvest the `rANS` vacuum-shell entropy savings of curved spectra (`kappa < 1.0`)
-        // into finer active-subspace resolution so curved & flat tensors share the same bpw budget.
         flatness_scale = kappa
             .powf(0.055 * alpha_eff.clamp(0.0, 1.0))
             .clamp(0.955, 1.0);
@@ -1103,7 +1296,6 @@ fn encode_chunk_atq5_with_metric(
         let cell = ((col_mid * SLOTS) / cols.max(1)).min(SLOTS - 1);
         block_cell[b] = cell;
         let d_raw = (eff_base_delta as f64) * cell_cosmos_mult[cell] * riemann_scale[b];
-        // Safe shell-128 radius floor (`||z|| <= 45.25`): prevents shell-overflow escapes on high-rate blocks.
         let d16 = f32_to_f16((d_raw as f32).clamp(0.155, 3.0));
         block_delta_f16[b] = d16;
         block_delta[b] = (f16_to_f32(d16) as f64).max(1e-5);
@@ -1119,69 +1311,118 @@ fn encode_chunk_atq5_with_metric(
     let use_helmholtz = cfg.helmholtz_lambda > 0.0;
     let use_oblique = cfg.enable_oblique_proj && !metric_folded.is_identity;
 
+    let block_delta_f32: Vec<f32> = block_delta.iter().map(|&v| v as f32).collect();
+    let block_hg_f32: Vec<f32> = (0..num_blocks)
+        .map(|b| heal_dec[block_cell[b]] as f32)
+        .collect();
+    let eff_bd = eff_base_delta as f64;
+    let block_temp_f32: Vec<f32> = (0..num_blocks)
+        .map(|b| (cell_temp[block_cell[b]] * (block_delta[b] / eff_bd).powi(2)) as f32)
+        .collect();
+
     // Pass 0 (fast 4x subsampled estimate of shell entropy histogram & global gain `g_est`)
     let mut g_est = 1.0f64;
     if use_helmholtz || use_oblique {
-        let nw = threads.clamp(1, 24).min(c_rows.max(1));
-        let rpw = c_rows.div_ceil(nw);
-        let work_ref = &work;
-        let bd_ref = &block_delta;
-        let bc_ref = &block_cell;
-        let bi_ref = &block_imp;
-        let mut p0_parts: Vec<([u32; LEECH_EXT_NUM_SYMS], f64, f64)> = Vec::with_capacity(nw);
-        std::thread::scope(|s| {
-            let mut hs = Vec::with_capacity(nw);
-            for tid in 0..nw {
-                let r0 = tid * rpw;
-                if r0 >= c_rows {
-                    continue;
+        let mut tot_cnts = [0u32; LEECH_EXT_NUM_SYMS];
+        let mut swq = 0.0f64;
+        let mut sqq = 0.0f64;
+
+        if let Some(gpu) = accel.as_deref_mut() {
+            let n_sub = (0..c_rows).step_by(4).count().max(1);
+            let mut sub_work = Vec::with_capacity(n_sub * cols);
+            for r in (0..c_rows).step_by(4) {
+                sub_work.extend_from_slice(&work[r * cols..(r + 1) * cols]);
+            }
+            let se_f32: Vec<f32> = shell_entropy.iter().map(|&v| v as f32).collect();
+            let (oz, _om, dwq_v, dqq_v) = gpu.quantize_flat(
+                &sub_work,
+                &block_delta_f32,
+                &block_hg_f32,
+                &block_temp_f32,
+                &se_f32,
+                n_sub,
+                cols,
+                num_blocks,
+                1.0,
+                false,
+            )?;
+            for b in 0..num_blocks {
+                let w_imp = block_imp[b];
+                let base = b * n_sub;
+                for sr in 0..n_sub {
+                    let fid = base + sr;
+                    let zs = &oz[fid * 24..(fid + 1) * 24];
+                    let mut sq_z = 0u32;
+                    for &v in zs {
+                        let vi = v as i32;
+                        sq_z = sq_z.wrapping_add((vi * vi) as u32);
+                    }
+                    let sh = ((sq_z >> 4) as usize).min(LEECH_EXT_ESCAPE_SYM);
+                    tot_cnts[sh] += 1;
+                    swq += w_imp * (dwq_v[fid] as f64);
+                    sqq += w_imp * (dqq_v[fid] as f64);
                 }
-                let r1 = (r0 + rpw).min(c_rows);
-                hs.push(s.spawn(move || {
-                    let mut cnts = [0u32; LEECH_EXT_NUM_SYMS];
-                    let mut dwq = 0.0f64;
-                    let mut dqq = 0.0f64;
-                    for r in (r0..r1).step_by(4) {
-                        let row = &work_ref[r * cols..(r + 1) * cols];
-                        for b in 0..num_blocks {
-                            let c0 = b * 24;
-                            let lim = (cols - c0).min(24);
-                            let delta = bd_ref[b];
-                            let hg = heal_dec[bc_ref[b]];
-                            let w_imp = bi_ref[b];
-                            let inv_d = 1.0 / delta;
-                            let mut xs = [0.0f64; 24];
-                            for j in 0..lim {
-                                xs[j] = (row[c0 + j] as f64) * inv_d;
-                            }
-                            let (z, _, _) = nearest_leech24(xs);
-                            let sh = leech24_shell_index(&z) as usize;
-                            cnts[sh.min(LEECH_EXT_ESCAPE_SYM)] += 1;
-                            let sc = delta * hg;
-                            for j in 0..lim {
-                                let qv = (z[j] as f64) * sc;
-                                dwq += w_imp * (row[c0 + j] as f64) * qv;
-                                dqq += w_imp * qv * qv;
+            }
+        } else {
+            let nw = threads.clamp(1, 24).min(c_rows.max(1));
+            let rpw = c_rows.div_ceil(nw);
+            let work_ref = &work;
+            let bd_ref = &block_delta;
+            let bc_ref = &block_cell;
+            let bi_ref = &block_imp;
+            let mut p0_parts: Vec<([u32; LEECH_EXT_NUM_SYMS], f64, f64)> = Vec::with_capacity(nw);
+            std::thread::scope(|s| {
+                let mut hs = Vec::with_capacity(nw);
+                for tid in 0..nw {
+                    let r0 = tid * rpw;
+                    if r0 >= c_rows {
+                        continue;
+                    }
+                    let r1 = (r0 + rpw).min(c_rows);
+                    hs.push(s.spawn(move || {
+                        let mut cnts = [0u32; LEECH_EXT_NUM_SYMS];
+                        let mut dwq = 0.0f64;
+                        let mut dqq = 0.0f64;
+                        for r in (r0..r1).step_by(4) {
+                            let row = &work_ref[r * cols..(r + 1) * cols];
+                            for b in 0..num_blocks {
+                                let c0 = b * 24;
+                                let lim = (cols - c0).min(24);
+                                let delta = bd_ref[b];
+                                let hg = heal_dec[bc_ref[b]];
+                                let w_imp = bi_ref[b];
+                                let inv_d = 1.0 / delta;
+                                let mut xs = [0.0f64; 24];
+                                for j in 0..lim {
+                                    xs[j] = (row[c0 + j] as f64) * inv_d;
+                                }
+                                let (z, _, _) = nearest_leech24(xs);
+                                let sh = leech24_shell_index(&z) as usize;
+                                cnts[sh.min(LEECH_EXT_ESCAPE_SYM)] += 1;
+                                let sc = delta * hg;
+                                for j in 0..lim {
+                                    let qv = (z[j] as f64) * sc;
+                                    dwq += w_imp * (row[c0 + j] as f64) * qv;
+                                    dqq += w_imp * qv * qv;
+                                }
                             }
                         }
-                    }
-                    (cnts, dwq, dqq)
-                }));
+                        (cnts, dwq, dqq)
+                    }));
+                }
+                for h in hs {
+                    p0_parts.push(h.join().unwrap());
+                }
+            });
+            for (c, wq, qq) in p0_parts {
+                for s_i in 0..LEECH_EXT_NUM_SYMS {
+                    tot_cnts[s_i] += c[s_i];
+                }
+                swq += wq;
+                sqq += qq;
             }
-            for h in hs {
-                p0_parts.push(h.join().unwrap());
-            }
-        });
-        let mut tot_cnts = [0u32; LEECH_EXT_NUM_SYMS];
-        let mut swq = 0.0;
-        let mut sqq = 0.0;
-        for (c, wq, qq) in p0_parts {
-            for s_i in 0..LEECH_EXT_NUM_SYMS {
-                tot_cnts[s_i] += c[s_i];
-            }
-            swq += wq;
-            sqq += qq;
         }
+
         let nf = tot_cnts.iter().map(|&c| c as u64).sum::<u64>().max(1) as f64;
         for m in 0..=LEECH_EXT_MAX_SHELL {
             let p = ((tot_cnts[m] as f64) / nf).max(1e-7);
@@ -1193,208 +1434,253 @@ fn encode_chunk_atq5_with_metric(
             g_est = (swq / sqq).clamp(0.55, 1.65);
         }
     }
+    let t_p0 = t_start.elapsed().as_secs_f64() * 1000.0;
 
-    // With Oblique Nullspace Projection, fix `global_gain_f16` BEFORE block-by-block feedback
-    // using unbiased gain (`1.0` when `helmholtz == 0`, or exact `g_unbiased` so `err = q - x` is
-    // zero-bias and matches the exact value reconstructed by the decoder!).
+    let se_f32: Vec<f32> = shell_entropy.iter().map(|&v| v as f32).collect();
     let mut final_items: Vec<(u8, u128)> = Vec::with_capacity(c_rows * num_blocks);
     let mut final_escapes: Vec<[i16; 24]> = Vec::new();
     let global_gain_f16: u16;
 
     if use_oblique {
-        // Use minimum-variance Helmholtz scale `g_loop = g_est` (computed in Pass 0) so
-        // oblique projection injects minimum variance into `K_b` and reduces smoothly to
-        // exact `ATQ-04` MMSE behavior whenever `H` approaches isotropic (`K_b -> 0`).
         let g_loop = if use_helmholtz { g_est } else { 1.0 };
-
-        let mut work_f64: Vec<f64> = work.iter().map(|&v| v as f64).collect();
-        let mut q_rec_f64: Vec<f64> = vec![0.0f64; c_rows * cols];
-        let nw = threads.clamp(1, 24).min(c_rows.max(1));
-        let rpw = c_rows.div_ceil(nw);
-        let damp_fb = cfg.oblique_damping;
-        let se_ref = &shell_entropy;
-        let k_blocks_ref = &metric_folded.k_blocks;
-        let bd_ref = &block_delta;
-        let bc_ref = &block_cell;
-        let eff_bd = eff_base_delta as f64;
-
-        // Single thread-scope across independent rows keeps each row hot in L1/L2 across all
-        // `24D` blocks and avoids per-block barrier/spawn overhead, while assembling items &
-        // escapes in exact block-major `(b outer, r inner)` order.
-        let mut row_parts: Vec<(usize, Vec<(u8, u128)>, Vec<Vec<[i16; 24]>>)> =
-            Vec::with_capacity(nw);
-        std::thread::scope(|s| {
-            let mut hs = Vec::with_capacity(nw);
-            let mut rest_w: &mut [f64] = &mut work_f64;
-            let mut rest_q: &mut [f64] = &mut q_rec_f64;
-            for tid in 0..nw {
-                let r0 = tid * rpw;
-                if r0 >= c_rows {
-                    break;
-                }
-                let take = rpw.min(c_rows - r0);
-                let (rows_sl, tl_w) = rest_w.split_at_mut(take * cols);
-                rest_w = tl_w;
-                let (q_sl, tl_q) = rest_q.split_at_mut(take * cols);
-                rest_q = tl_q;
-                hs.push(s.spawn(move || {
-                    let mut items = vec![(0u8, 0u128); num_blocks * take];
-                    let mut escs: Vec<Vec<[i16; 24]>> =
-                        (0..num_blocks).map(|_| Vec::new()).collect();
-                    let mut x24 = [0.0f64; 24];
-                    let mut err_blk = [0.0f64; 24];
-                    for lr in 0..take {
-                        let row = &mut rows_sl[lr * cols..(lr + 1) * cols];
-                        let qrow = &mut q_sl[lr * cols..(lr + 1) * cols];
-                        for b in 0..num_blocks {
-                            let c0 = b * 24;
-                            let c1 = (c0 + 24).min(cols);
-                            let lim = c1 - c0;
-                            let rem = cols - c1;
-                            let delta = bd_ref[b];
-                            let cell = bc_ref[b];
-                            let hg = heal_dec[cell];
-                            let sc_unit = delta * hg;
-                            let sc_loop = sc_unit * g_loop;
-                            let temp_b = cell_temp[cell] * (delta / eff_bd).powi(2);
-
-                            for j in 0..lim {
-                                x24[j] = row[c0 + j];
-                            }
-                            for j in lim..24 {
-                                x24[j] = 0.0;
-                            }
-                            let (z, half, mog, _) = if use_helmholtz {
-                                helmholtz_relax_leech24(x24, delta, g_loop * hg, temp_b, se_ref)
-                            } else {
-                                let inv_d = 1.0 / sc_loop;
-                                let mut xs = [0.0f64; 24];
-                                for j in 0..lim {
-                                    xs[j] = x24[j] * inv_d;
-                                }
-                                let (z0, h0, m0) = nearest_leech24(xs);
-                                let sh0 = leech24_shell_index(&z0);
-                                (z0, h0, m0, sh0)
-                            };
-                            if let Some((m_u, idx)) = tbl.rank_ext(&z, half, mog) {
-                                items[b * take + lr] = (m_u as u8, idx);
-                                for j in 0..lim {
-                                    qrow[c0 + j] = (z[j] as f64) * sc_unit;
-                                }
-                                if rem > 0 {
-                                    for j in 0..lim {
-                                        err_blk[j] = damp_fb * ((z[j] as f64) * sc_loop - x24[j]);
-                                    }
-                                    apply_oblique_residual_row(
-                                        &mut row[c1..cols],
-                                        &err_blk[..lim],
-                                        &k_blocks_ref[b],
-                                        lim,
-                                        rem,
-                                    );
-                                }
-                            } else {
-                                items[b * take + lr] = (LEECH_EXT_ESCAPE_SYM as u8, 0);
-                                let mut e24 = [0i16; 24];
-                                for j in 0..24 {
-                                    e24[j] = z[j].clamp(i16::MIN as i32, i16::MAX as i32) as i16;
-                                }
-                                escs[b].push(e24);
-                                for j in 0..lim {
-                                    qrow[c0 + j] = (e24[j] as f64) * sc_unit;
-                                }
-                                if rem > 0 {
-                                    for j in 0..lim {
-                                        err_blk[j] = damp_fb * ((e24[j] as f64) * sc_loop - x24[j]);
-                                    }
-                                    apply_oblique_residual_row(
-                                        &mut row[c1..cols],
-                                        &err_blk[..lim],
-                                        &k_blocks_ref[b],
-                                        lim,
-                                        rem,
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    (take, items, escs)
-                }));
-            }
-            for h in hs {
-                row_parts.push(h.join().unwrap());
-            }
-        });
-        for b in 0..num_blocks {
-            for (take, items, escs) in &row_parts {
-                final_items.extend_from_slice(&items[b * *take..(b + 1) * *take]);
-                final_escapes.extend_from_slice(&escs[b]);
-            }
-        }
-
-        // Exact Riemannian-metric MMSE scalar gain `g_mmse = <W U_H, Q U_H> / ||Q U_H||^2`
-        // (row-major parallel across 32 sampled rows, eliminating scalar shrinkage).
         let stride_r = (c_rows / 32).max(1);
-        let sample_rows: Vec<usize> = (0..c_rows).step_by(stride_r).collect();
-        let uh_ref = &metric_folded.uh;
-        let work_ref = &work;
-        let qrec_ref = &q_rec_f64;
-        let nw_g = threads.clamp(1, 24).min(sample_rows.len().max(1));
-        let spw = sample_rows.len().div_ceil(nw_g);
-        let mut g_parts: Vec<(f64, f64)> = Vec::with_capacity(nw_g);
-        std::thread::scope(|s| {
-            let mut hs = Vec::with_capacity(nw_g);
-            for tid in 0..nw_g {
-                let s0 = tid * spw;
-                if s0 >= sample_rows.len() {
-                    break;
-                }
-                let s1 = (s0 + spw).min(sample_rows.len());
-                let rows_slice = &sample_rows[s0..s1];
-                hs.push(s.spawn(move || {
-                    let mut dwq = 0.0f64;
-                    let mut dqq = 0.0f64;
-                    let mut wu = vec![0.0f64; cols];
-                    let mut qu = vec![0.0f64; cols];
-                    for &r in rows_slice {
-                        wu.fill(0.0);
-                        qu.fill(0.0);
-                        let wrow = &work_ref[r * cols..(r + 1) * cols];
-                        let qrow = &qrec_ref[r * cols..(r + 1) * cols];
-                        for i in 0..cols {
-                            let wi = wrow[i] as f64;
-                            let qi = qrow[i];
-                            let urow = &uh_ref[i * cols..(i + 1) * cols];
-                            for c in i..cols {
-                                let uic = urow[c];
-                                wu[c] += wi * uic;
-                                qu[c] += qi * uic;
+        let can_gpu_oblique = cols <= 4096
+            && accel
+                .as_deref()
+                .and_then(|g| g.oblique_dim())
+                .map(|d| d == cols)
+                .unwrap_or(false);
+
+        if can_gpu_oblique {
+            let gpu = accel.unwrap();
+            let (out_z, out_meta, dot_wq, dot_qq) = gpu.quantize_oblique(
+                &work,
+                &block_delta_f32,
+                &block_hg_f32,
+                &block_temp_f32,
+                &se_f32,
+                c_rows,
+                cols,
+                num_blocks,
+                g_loop as f32,
+                cfg.oblique_damping as f32,
+                use_helmholtz,
+                stride_r,
+            )?;
+            let (items, escs) = rank_gpu_fibers_par(&out_z, &out_meta, num_blocks, c_rows, threads);
+            final_items = items;
+            final_escapes = escs;
+            let g_mmse = if dot_qq > 1e-12 {
+                (dot_wq / dot_qq).clamp(0.55, 1.65)
+            } else {
+                g_loop
+            };
+            global_gain_f16 = f32_to_f16(g_mmse as f32);
+        } else {
+            let mut work_f64: Vec<f64> = work.iter().map(|&v| v as f64).collect();
+            let mut q_rec_f64: Vec<f64> = vec![0.0f64; c_rows * cols];
+            let nw = threads.clamp(1, 24).min(c_rows.max(1));
+            let rpw = c_rows.div_ceil(nw);
+            let damp_fb = cfg.oblique_damping;
+            let se_ref = &shell_entropy;
+            let k_blocks_ref = &metric_folded.k_blocks;
+            let bd_ref = &block_delta;
+            let bc_ref = &block_cell;
+
+            let mut row_parts: Vec<(usize, Vec<(u8, u128)>, Vec<Vec<[i16; 24]>>)> =
+                Vec::with_capacity(nw);
+            std::thread::scope(|s| {
+                let mut hs = Vec::with_capacity(nw);
+                let mut rest_w: &mut [f64] = &mut work_f64;
+                let mut rest_q: &mut [f64] = &mut q_rec_f64;
+                for tid in 0..nw {
+                    let r0 = tid * rpw;
+                    if r0 >= c_rows {
+                        break;
+                    }
+                    let take = rpw.min(c_rows - r0);
+                    let (rows_sl, tl_w) = rest_w.split_at_mut(take * cols);
+                    rest_w = tl_w;
+                    let (q_sl, tl_q) = rest_q.split_at_mut(take * cols);
+                    rest_q = tl_q;
+                    hs.push(s.spawn(move || {
+                        let mut items = vec![(0u8, 0u128); num_blocks * take];
+                        let mut escs: Vec<Vec<[i16; 24]>> =
+                            (0..num_blocks).map(|_| Vec::new()).collect();
+                        let mut x24 = [0.0f64; 24];
+                        let mut err_blk = [0.0f64; 24];
+                        for lr in 0..take {
+                            let row = &mut rows_sl[lr * cols..(lr + 1) * cols];
+                            let qrow = &mut q_sl[lr * cols..(lr + 1) * cols];
+                            for b in 0..num_blocks {
+                                let c0 = b * 24;
+                                let c1 = (c0 + 24).min(cols);
+                                let lim = c1 - c0;
+                                let rem = cols - c1;
+                                let delta = bd_ref[b];
+                                let cell = bc_ref[b];
+                                let hg = heal_dec[cell];
+                                let sc_unit = delta * hg;
+                                let sc_loop = sc_unit * g_loop;
+                                let temp_b = cell_temp[cell] * (delta / eff_bd).powi(2);
+
+                                for j in 0..lim {
+                                    x24[j] = row[c0 + j];
+                                }
+                                for j in lim..24 {
+                                    x24[j] = 0.0;
+                                }
+                                let (z, half, mog, _) = if use_helmholtz {
+                                    helmholtz_relax_leech24(x24, delta, g_loop * hg, temp_b, se_ref)
+                                } else {
+                                    let inv_d = 1.0 / sc_loop;
+                                    let mut xs = [0.0f64; 24];
+                                    for j in 0..lim {
+                                        xs[j] = x24[j] * inv_d;
+                                    }
+                                    let (z0, h0, m0) = nearest_leech24(xs);
+                                    let sh0 = leech24_shell_index(&z0);
+                                    (z0, h0, m0, sh0)
+                                };
+                                if let Some((m_u, idx)) = tbl.rank_ext(&z, half, mog) {
+                                    items[b * take + lr] = (m_u as u8, idx);
+                                    for j in 0..lim {
+                                        qrow[c0 + j] = (z[j] as f64) * sc_unit;
+                                    }
+                                    if rem > 0 {
+                                        for j in 0..lim {
+                                            err_blk[j] = damp_fb * ((z[j] as f64) * sc_loop - x24[j]);
+                                        }
+                                        apply_oblique_residual_row(
+                                            &mut row[c1..cols],
+                                            &err_blk[..lim],
+                                            &k_blocks_ref[b],
+                                            lim,
+                                            rem,
+                                        );
+                                    }
+                                } else {
+                                    items[b * take + lr] = (LEECH_EXT_ESCAPE_SYM as u8, 0);
+                                    let mut e24 = [0i16; 24];
+                                    for j in 0..24 {
+                                        e24[j] = z[j].clamp(i16::MIN as i32, i16::MAX as i32) as i16;
+                                    }
+                                    escs[b].push(e24);
+                                    for j in 0..lim {
+                                        qrow[c0 + j] = (e24[j] as f64) * sc_unit;
+                                    }
+                                    if rem > 0 {
+                                        for j in 0..lim {
+                                            err_blk[j] = damp_fb * ((e24[j] as f64) * sc_loop - x24[j]);
+                                        }
+                                        apply_oblique_residual_row(
+                                            &mut row[c1..cols],
+                                            &err_blk[..lim],
+                                            &k_blocks_ref[b],
+                                            lim,
+                                            rem,
+                                        );
+                                    }
+                                }
                             }
                         }
-                        for c in 0..cols {
-                            dwq += wu[c] * qu[c];
-                            dqq += qu[c] * qu[c];
-                        }
+                        (take, items, escs)
+                    }));
+                }
+                for h in hs {
+                    row_parts.push(h.join().unwrap());
+                }
+            });
+            for b in 0..num_blocks {
+                for (take, items, escs) in &row_parts {
+                    final_items.extend_from_slice(&items[b * *take..(b + 1) * *take]);
+                    final_escapes.extend_from_slice(&escs[b]);
+                }
+            }
+
+            let sample_rows: Vec<usize> = (0..c_rows).step_by(stride_r).collect();
+            let uh_ref = &metric_folded.uh;
+            let work_ref = &work;
+            let qrec_ref = &q_rec_f64;
+            let nw_g = threads.clamp(1, 24).min(sample_rows.len().max(1));
+            let spw = sample_rows.len().div_ceil(nw_g);
+            let mut g_parts: Vec<(f64, f64)> = Vec::with_capacity(nw_g);
+            std::thread::scope(|s| {
+                let mut hs = Vec::with_capacity(nw_g);
+                for tid in 0..nw_g {
+                    let s0 = tid * spw;
+                    if s0 >= sample_rows.len() {
+                        break;
                     }
-                    (dwq, dqq)
-                }));
-            }
-            for h in hs {
-                g_parts.push(h.join().unwrap());
-            }
-        });
-        let (dot_wq, dot_qq) = g_parts
-            .into_iter()
-            .fold((0.0f64, 0.0f64), |a, b| (a.0 + b.0, a.1 + b.1));
-        let g_mmse = if dot_qq > 1e-12 {
-            (dot_wq / dot_qq).clamp(0.55, 1.65)
+                    let s1 = (s0 + spw).min(sample_rows.len());
+                    let rows_slice = &sample_rows[s0..s1];
+                    hs.push(s.spawn(move || {
+                        let mut dwq = 0.0f64;
+                        let mut dqq = 0.0f64;
+                        let mut wu = vec![0.0f64; cols];
+                        let mut qu = vec![0.0f64; cols];
+                        for &r in rows_slice {
+                            wu.fill(0.0);
+                            qu.fill(0.0);
+                            let wrow = &work_ref[r * cols..(r + 1) * cols];
+                            let qrow = &qrec_ref[r * cols..(r + 1) * cols];
+                            for i in 0..cols {
+                                let wi = wrow[i] as f64;
+                                let qi = qrow[i];
+                                let urow = &uh_ref[i * cols..(i + 1) * cols];
+                                for c in i..cols {
+                                    let uic = urow[c];
+                                    wu[c] += wi * uic;
+                                    qu[c] += qi * uic;
+                                }
+                            }
+                            for c in 0..cols {
+                                dwq += wu[c] * qu[c];
+                                dqq += qu[c] * qu[c];
+                            }
+                        }
+                        (dwq, dqq)
+                    }));
+                }
+                for h in hs {
+                    g_parts.push(h.join().unwrap());
+                }
+            });
+            let (dot_wq, dot_qq) = g_parts
+                .into_iter()
+                .fold((0.0f64, 0.0f64), |a, b| (a.0 + b.0, a.1 + b.1));
+            let g_mmse = if dot_qq > 1e-12 {
+                (dot_wq / dot_qq).clamp(0.55, 1.65)
+            } else {
+                g_loop
+            };
+            global_gain_f16 = f32_to_f16(g_mmse as f32);
+        }
+    } else if let Some(gpu) = accel {
+        let (out_z, out_meta, dwq_v, dqq_v) = gpu.quantize_flat(
+            &work,
+            &block_delta_f32,
+            &block_hg_f32,
+            &block_temp_f32,
+            &se_f32,
+            c_rows,
+            cols,
+            num_blocks,
+            g_est as f32,
+            use_helmholtz,
+        )?;
+        let (items, escs) = rank_gpu_fibers_par(&out_z, &out_meta, num_blocks, c_rows, threads);
+        final_items = items;
+        final_escapes = escs;
+        let swq: f64 = dwq_v.iter().map(|&v| v as f64).sum();
+        let sqq: f64 = dqq_v.iter().map(|&v| v as f64).sum();
+        let g_fin = if sqq > 1e-12 {
+            (swq / sqq).clamp(0.55, 1.65)
         } else {
-            g_loop
+            1.0
         };
-        global_gain_f16 = f32_to_f16(g_mmse as f32);
+        global_gain_f16 = f32_to_f16(g_fin as f32);
     } else {
-        // Non-oblique path (FlatIsotropic or Ablate_NoObliqueProjection):
-        // Parallel across all `(b, r)` fibers, preserving exact block-major wire order!
         let nw = threads.clamp(1, 24).min(num_blocks.max(1));
         let bpw = num_blocks.div_ceil(nw);
         let work_ref = &work;
@@ -1424,7 +1710,7 @@ fn encode_chunk_atq5_with_metric(
                         let delta = bd_ref[b];
                         let cell = bc_ref[b];
                         let hg = heal_dec[cell];
-                        let temp_b = cell_temp[cell] * (delta / (eff_base_delta as f64)).powi(2);
+                        let temp_b = cell_temp[cell] * (delta / eff_bd).powi(2);
                         let sc = delta * hg;
                         for r in 0..c_rows {
                             let row = &work_ref[r * cols..(r + 1) * cols];
@@ -1486,7 +1772,23 @@ fn encode_chunk_atq5_with_metric(
         global_gain_f16 = f32_to_f16(g_fin as f32);
     }
 
+    let t_main = t_start.elapsed().as_secs_f64() * 1000.0;
     let (rans_freqs, rans_state, rans_words) = encode_leech24_rans_ext(&final_items);
+    let t_end = t_start.elapsed().as_secs_f64() * 1000.0;
+    if prof && start_row == 0 {
+        eprintln!(
+            "[prof] {}x{} oblique={} | bec={:.2}ms fold={:.2}ms p0={:.2}ms main+rank={:.2}ms rans={:.2}ms tot={:.2}ms",
+            c_rows,
+            cols,
+            use_oblique,
+            t_bec,
+            t_fold - t_bec,
+            t_p0 - t_fold,
+            t_main - t_p0,
+            t_end - t_main,
+            t_end
+        );
+    }
     Ok((
         Atq5Chunk {
             start_row,
@@ -1511,11 +1813,6 @@ fn encode_chunk_atq5_with_metric(
     ))
 }
 
-/// Encodes an entire matrix (`rows x cols`) using `ATQ-05` Projective Riemannian `Lambda_24`.
-///
-/// If `h_spd_opt` is `Some(h)`, computes the exact General-Relativity covariant metric pullback
-/// `H' = Q_row^T * H * Q_row` ONCE for the matrix so all chunks share the exact folded metric
-/// while the living `12`-domain `CosmosEngine` evolves across every chunk.
 #[allow(clippy::too_many_arguments)]
 pub fn encode_matrix_atq5(
     name: &str,
@@ -1529,6 +1826,35 @@ pub fn encode_matrix_atq5(
     precomputed_flat_metric: Option<&ProjectiveMetric>,
     threads: usize,
 ) -> Result<Atq5Matrix, String> {
+    encode_matrix_atq5_accel(
+        name,
+        w,
+        rows,
+        cols,
+        chunk_rows,
+        cfg,
+        engine,
+        h_spd_opt,
+        precomputed_flat_metric,
+        threads,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn encode_matrix_atq5_accel(
+    name: &str,
+    w: &[f32],
+    rows: usize,
+    cols: usize,
+    chunk_rows: usize,
+    cfg: &Atq5CodecConfig,
+    engine: &mut CosmosEngine,
+    h_spd_opt: Option<&[f64]>,
+    precomputed_flat_metric: Option<&ProjectiveMetric>,
+    threads: usize,
+    mut accel: Option<&mut dyn Atq5LatticeAccel>,
+) -> Result<Atq5Matrix, String> {
     if w.len() != rows * cols {
         return Err(format!("encode_matrix_atq5 {name}: shape mismatch"));
     }
@@ -1540,8 +1866,6 @@ pub fn encode_matrix_atq5(
         && cfg.engine_cfg.domains.rf_dispersion
         && cfg.engine_cfg.base_mode != QuantumBaseMode::BaseOnly;
 
-    // Derive matrix-level row-unitary angles from current living `CosmosEngine` state without
-    // duplicating chunk steps (all chunks still call `engine.step` and evolve 2D MERA + deltas!).
     let mut row_angles_fixed = [0.0f64; SLOTS];
     if cfg.use_cosmos_engine && (do_fold || do_rf) {
         let probe_rows = chunk_rows.min(rows);
@@ -1553,9 +1877,6 @@ pub fn encode_matrix_atq5(
     }
     let row_phase_fixed = 0usize;
 
-    // Left-unitary `SpaceFold + RF Dispersion` (`W' = Q_left * W`) leaves the right-hand input
-    // Riemannian metric `H` 100% invariant (`H' == H`), allowing precomputed metric reuse across
-    // all experts & arms without scrambling active vs nullspace directions!
     let owned_metric: Option<ProjectiveMetric> = if precomputed_flat_metric.is_some() {
         None
     } else if let Some(h_spd) = h_spd_opt {
@@ -1584,7 +1905,11 @@ pub fn encode_matrix_atq5(
     while r < rows {
         let cr = chunk_rows.min(rows - r);
         let sub = &w[r * cols..(r + cr) * cols];
-        let (ch, obs_opt, u_err) = encode_chunk_atq5_with_metric(
+        let accel_reborrow: Option<&mut dyn Atq5LatticeAccel> = match accel.as_mut() {
+            Some(g) => Some(&mut **g),
+            None => None,
+        };
+        let (ch, obs_opt, u_err) = encode_chunk_atq5_with_metric_accel(
             sub,
             r,
             cr,
@@ -1595,6 +1920,7 @@ pub fn encode_matrix_atq5(
             row_phase_fixed,
             metric_ref,
             threads,
+            accel_reborrow,
         )?;
         diag.chunks_evolved += 1;
         diag.max_unitary_err = diag.max_unitary_err.max(u_err);
@@ -1684,6 +2010,29 @@ impl Atq5StreamWriter {
         self.write_frame(2, &payload)
     }
 
+    /// Writes a lossless raw tensor frame (`tag = 3`) for `1D` norms, routers, biases, and small non-2D tensors.
+    pub fn write_raw_tensor(
+        &mut self,
+        name: &str,
+        dtype: &str,
+        shape: &[usize],
+        raw_bytes: &[u8],
+    ) -> Result<(), String> {
+        let nb = name.as_bytes();
+        let db = dtype.as_bytes();
+        let mut p = Vec::with_capacity(4 + nb.len() + 4 + db.len() + 4 + shape.len() * 8 + raw_bytes.len());
+        p.extend_from_slice(&(nb.len() as u32).to_le_bytes());
+        p.extend_from_slice(nb);
+        p.extend_from_slice(&(db.len() as u32).to_le_bytes());
+        p.extend_from_slice(db);
+        p.extend_from_slice(&(shape.len() as u32).to_le_bytes());
+        for &d in shape {
+            p.extend_from_slice(&(d as u64).to_le_bytes());
+        }
+        p.extend_from_slice(raw_bytes);
+        self.write_frame(3, &p)
+    }
+
     pub fn finish(mut self) -> Result<u64, String> {
         self.write_frame(0xFF, &[])?;
         self.w.flush().map_err(|e| e.to_string())?;
@@ -1748,6 +2097,12 @@ pub fn verify_atq5_stream(path: &Path) -> Result<Atq5VerifyReport, String> {
                 }
                 chunks_verified += 1;
                 total_params += (ch.rows * ch.cols) as u64;
+            }
+            3 => {
+                // Lossless raw tensor frame (`1D` norms, biases, routers); CRC-64 already verified above.
+                if payload.len() < 12 {
+                    return Err("ATQ5 raw tensor frame truncated".into());
+                }
             }
             0xFF => {
                 saw_end = true;

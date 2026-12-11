@@ -9,6 +9,7 @@ pub mod allocation;
 pub mod atq;
 pub mod atq_bench;
 pub mod calibration;
+pub mod cosmos_atq5_gpu_quant;
 pub mod cosmos_bench;
 pub mod cosmos_bench_atq5;
 pub mod cosmos_bw16_codec;

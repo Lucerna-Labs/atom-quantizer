@@ -21,7 +21,10 @@
 #[cfg(feature = "cuda")]
 use atom_quantizer::cuda_backend;
 use atom_quantizer::encoded::{EncodedTensor, Payload, Transform};
-use atom_quantizer::{a22, allocation, atq, atq_bench, calibration, cosmos_bench, cosmos_bench_atq5};
+use atom_quantizer::{
+    a22, allocation, atq, atq_bench, calibration, cosmos_atq5_gpu_quant, cosmos_bench,
+    cosmos_bench_atq5,
+};
 use atom_quantizer::{gguf, metrics, oq, stacks, wq};
 
 use wq::{cosine, encode_with, WqConfig};
@@ -616,38 +619,23 @@ fn main() {
         }
         return;
     }
-    if args.get(1).map(String::as_str) == Some("bench-atq4") {
-        match cosmos_bench::run_bench_atq4(&args[2..]) {
-            Ok(report) => println!("{report}"),
-            Err(error) => fail(&format!("bench-atq4 failed: {error}")),
-        }
-        return;
-    }
-    if args.get(1).map(String::as_str) == Some("quant-atq4-shard") {
-        match cosmos_bench::run_quant_atq4_shard(&args[2..]) {
-            Ok(report) => println!("{report}"),
-            Err(error) => fail(&format!("quant-atq4-shard failed: {error}")),
-        }
-        return;
-    }
-    if args.get(1).map(String::as_str) == Some("verify-atq4") {
-        match cosmos_bench::run_verify_atq4(&args[2..]) {
-            Ok(report) => println!("{report}"),
-            Err(error) => fail(&format!("verify-atq4 failed: {error}")),
-        }
-        return;
-    }
-    if args.get(1).map(String::as_str) == Some("infer-atq4-expert") {
-        match cosmos_bench::run_infer_atq4_expert(&args[2..]) {
-            Ok(report) => println!("{report}"),
-            Err(error) => fail(&format!("infer-atq4-expert failed: {error}")),
-        }
-        return;
+    if matches!(
+        args.get(1).map(String::as_str),
+        Some("bench-atq4" | "quant-atq4-shard" | "verify-atq4" | "infer-atq4-expert")
+    ) {
+        fail("ATQ-04 has been retired and superseded by ATQ-05; use bench-atq5, quantize-model-atq5, verify-atq5, or infer-atq5-expert");
     }
     if args.get(1).map(String::as_str) == Some("bench-atq5") {
         match cosmos_bench_atq5::run_bench_atq5(&args[2..]) {
             Ok(report) => println!("{report}"),
             Err(error) => fail(&format!("bench-atq5 failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("quantize-model-atq5") {
+        match cosmos_atq5_gpu_quant::run_quantize_model_atq5(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("quantize-model-atq5 failed: {error}")),
         }
         return;
     }

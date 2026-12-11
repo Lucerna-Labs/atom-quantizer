@@ -1,16 +1,10 @@
-//! Zero-GPU `ATQ-04` `24D` Bosonic String Theory Leech Lattice (`Lambda_24`) + Thermodynamic
-//! Helmholtz Free Energy + Marchenko-Pastur Bose-Einstein Condensate (`BEC`) + Direct Out-of-Core
-//! Streaming `.atq4` CPU GEMV Inference Engine (`ATQ4`).
+//! Shared `24D` Bosonic String Theory Leech Lattice (`Lambda_24`) combinatorial ranking tables,
+//! `64`-bit `rANS` entropy coder, Marchenko-Pastur `BEC` extractor, and dual-view extractor used
+//! by `ATQ-05` (`cosmos_proj_leech24_codec`).
 //!
-//! Features:
-//! - Exact `[6, 3, 4]` Hexacode MOG ML decoder (`cosmos_field_principles::{nearest_leech24, helmholtz_relax_leech24}`)
-//! - Exact `u128` DP combinatorial bijection (`leech24_rank` <-> `leech24_unrank`) over shells
-//!   `0..=48` (`||z||^2 = 16*m`, Conway-Sloane theta series `1, 0, 196560, 16773120, 398034000, ...`)
-//! - Exact zero-dependency `64`-bit `rANS` entropy coder supporting arbitrary `u128` shell cardinalities
-//! - Pure Random-Matrix Marchenko-Pastur Bose-Einstein Condensate (`BEC`) encoded inside `Lambda_24`
-//! - Persistent living `CosmosEngine` carried across chunks/tensors/shards at constant OS RSS (`0` GPU)
-//! - Framed CRC-64 `ATQ4` streaming container, blind disk verifier, AND direct out-of-core
-//!   streaming `.atq4` CPU GEMV / SwiGLU inference engine (`<= 48 MiB` peak OS RSS).
+//! NOTE: `ATQ-04` itself is **RETIRED** (superseded by `ATQ-05` Projective Riemannian `Lambda_24`).
+//! The legacy `ATQ-04` matrix encoder stays solely as a historical prior-milestone control inside
+//! `bench-atq5` and regression unit tests; all `ATQ-04` CLI subcommands are retired.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -989,69 +983,86 @@ pub(crate) fn extract_bec_modes_24(
             let mut ev = 0.0f64;
             let mut v = vec![0.0f64; cols];
             let iters = if m_idx == 0 { 10 } else { 14 };
+            let use_par = nw > 1 && rows * cols >= 65_536;
+            let mut u_new = vec![0.0f64; rows];
+            let inv_c = 1.0 / (cols as f64);
             for _ in 0..iters {
-                for x in &mut v {
-                    *x = 0.0;
-                }
-                let rpw = rows.div_ceil(nw);
-                let mut v_parts: Vec<Vec<f64>> = Vec::with_capacity(nw);
-                std::thread::scope(|s| {
-                    let mut hs = Vec::with_capacity(nw);
-                    for tid in 0..nw {
-                        let rs = tid * rpw;
-                        if rs >= rows {
-                            continue;
-                        }
-                        let re = (rs + rpw).min(rows);
-                        let r_ref = &*residual;
-                        let u_ref = &u;
-                        hs.push(s.spawn(move || {
-                            let mut lv = vec![0.0f64; cols];
-                            for r in rs..re {
-                                let ur = u_ref[r];
-                                let row = &r_ref[r * cols..(r + 1) * cols];
-                                for c in 0..cols {
-                                    lv[c] += ur * (row[c] as f64);
-                                }
+                v.fill(0.0);
+                if use_par {
+                    let rpw = rows.div_ceil(nw);
+                    let mut v_parts: Vec<Vec<f64>> = Vec::with_capacity(nw);
+                    std::thread::scope(|s| {
+                        let mut hs = Vec::with_capacity(nw);
+                        for tid in 0..nw {
+                            let rs = tid * rpw;
+                            if rs >= rows {
+                                continue;
                             }
-                            lv
-                        }));
+                            let re = (rs + rpw).min(rows);
+                            let r_ref = &*residual;
+                            let u_ref = &u;
+                            hs.push(s.spawn(move || {
+                                let mut lv = vec![0.0f64; cols];
+                                for r in rs..re {
+                                    let ur = u_ref[r];
+                                    let row = &r_ref[r * cols..(r + 1) * cols];
+                                    for c in 0..cols {
+                                        lv[c] += ur * (row[c] as f64);
+                                    }
+                                }
+                                lv
+                            }));
+                        }
+                        for h in hs {
+                            v_parts.push(h.join().unwrap());
+                        }
+                    });
+                    for vp in v_parts {
+                        for c in 0..cols {
+                            v[c] += vp[c];
+                        }
                     }
-                    for h in hs {
-                        v_parts.push(h.join().unwrap());
+                    std::thread::scope(|s| {
+                        let mut rest: &mut [f64] = &mut u_new;
+                        for tid in 0..nw {
+                            let rs = tid * rpw;
+                            if rs >= rows {
+                                break;
+                            }
+                            let take = rpw.min(rows - rs);
+                            let (sl, tl) = rest.split_at_mut(take);
+                            rest = tl;
+                            let r_ref = &*residual;
+                            let v_ref = &v;
+                            s.spawn(move || {
+                                for lr in 0..take {
+                                    let row = &r_ref[(rs + lr) * cols..(rs + lr + 1) * cols];
+                                    let mut acc = 0.0f64;
+                                    for c in 0..cols {
+                                        acc += (row[c] as f64) * v_ref[c];
+                                    }
+                                    sl[lr] = acc * inv_c;
+                                }
+                            });
+                        }
+                    });
+                } else {
+                    for r in 0..rows {
+                        let ur = u[r];
+                        let row = &residual[r * cols..(r + 1) * cols];
+                        for c in 0..cols {
+                            v[c] += ur * (row[c] as f64);
+                        }
                     }
-                });
-                for vp in v_parts {
-                    for c in 0..cols {
-                        v[c] += vp[c];
+                    for r in 0..rows {
+                        let row = &residual[r * cols..(r + 1) * cols];
+                        let mut acc = 0.0f64;
+                        for c in 0..cols {
+                            acc += (row[c] as f64) * v[c];
+                        }
+                        u_new[r] = acc * inv_c;
                     }
                 }
-                let mut u_new = vec![0.0f64; rows];
-                let inv_c = 1.0 / (cols as f64);
-                std::thread::scope(|s| {
-                    let mut rest: &mut [f64] = &mut u_new;
-                    for tid in 0..nw {
-                        let rs = tid * rpw;
-                        if rs >= rows {
-                            break;
-                        }
-                        let take = rpw.min(rows - rs);
-                        let (sl, tl) = rest.split_at_mut(take);
-                        rest = tl;
-                        let r_ref = &*residual;
-                        let v_ref = &v;
-                        s.spawn(move || {
-                            for lr in 0..take {
-                                let row = &r_ref[(rs + lr) * cols..(rs + lr + 1) * cols];
-                                let mut acc = 0.0f64;
-                                for c in 0..cols {
-                                    acc += (row[c] as f64) * v_ref[c];
-                                }
-                                sl[lr] = acc * inv_c;
-                            }
-                        });
-                    }
-                });
                 for pu in &chosen_us {
                     let d: f64 = u_new.iter().zip(pu).map(|(a, b)| a * b).sum();
                     for r in 0..rows {
