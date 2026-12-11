@@ -7,8 +7,10 @@
 
 pub use cosmos_field_principles::{
     apply_anyon_braid, apply_mera_disentangler, apply_rf_airy_dispersion,
-    apply_spacetime_exchange, apply_torus_fold, e8_shell_index, nearest_e8,
-    relative_norm_err_f32, ChaosMode, CosmosState, QuantumBaseMode, ThermalRegime, SLOTS,
+    apply_spacetime_exchange, apply_torus_fold, bw16_shell_index, e8_shell_index,
+    helmholtz_relax_bw16, marchenko_pastur_bec_threshold, nearest_bw16, nearest_e8,
+    relative_norm_err_f32, ChaosMode, CosmosState, QuantumBaseMode, ThermalRegime, RM16_CODEWORDS,
+    SLOTS,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +94,7 @@ impl EngineConfig {
 #[derive(Clone, Copy, Debug)]
 pub struct CosmosObservation {
     pub conformal_metric: [f64; SLOTS],
+    pub free_energy_temp: [f64; SLOTS],
     pub transport_angles: [f64; SLOTS],
     pub heal_gain: [f64; SLOTS],
     pub wave_coupling: f64,
@@ -274,6 +277,7 @@ impl CosmosEngine {
         self.state.validate()?;
         Ok(CosmosObservation {
             conformal_metric: self.state.conformal_metric,
+            free_energy_temp: self.state.free_energy_temp,
             transport_angles: self.state.transport_angles,
             heal_gain: self.state.heal_gain,
             wave_coupling: self.state.wave_coupling,

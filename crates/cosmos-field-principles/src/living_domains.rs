@@ -244,6 +244,7 @@ pub struct CosmosState {
 
     // Emergent physical outputs consumed by outer observers
     pub conformal_metric: [f64; SLOTS],
+    pub free_energy_temp: [f64; SLOTS],
     pub transport_angles: [f64; SLOTS],
     pub heal_gain: [f64; SLOTS],
     pub wave_coupling: f64,
@@ -347,6 +348,7 @@ impl CosmosState {
             chir_p,
             chaos_offset: [0.0; SLOTS],
             conformal_metric: [1.0; SLOTS],
+            free_energy_temp: [1.0; SLOTS],
             transport_angles: [0.0; SLOTS],
             heal_gain: [1.0; SLOTS],
             wave_coupling: 0.0,
@@ -1001,8 +1003,12 @@ impl CosmosState {
             mean_off += acc;
         }
         mean_off /= SLOTS as f64;
+        // Biological TRegBrake + Astrophysics Virial homeostatic damping bounds extreme chaos
+        // amplitude while preserving constructive exploration at low chaos.
+        let treg_damp = 1.0 / (1.0 + 1.6 * self.t_reg + 2.2 * strength * strength);
         for i in 0..SLOTS {
-            self.chaos_offset[i] = strength * 0.45 * (offs[i] - mean_off);
+            let vir_damp = 1.0 / (1.0 + 0.35 * self.virial_t[i]);
+            self.chaos_offset[i] = strength * 0.42 * treg_damp * vir_damp * (offs[i] - mean_off);
         }
 
         if matches!(base_mode, QuantumBaseMode::QuantumDerived | QuantumBaseMode::BaseOnly) {
@@ -1087,11 +1093,13 @@ impl CosmosState {
                 + 0.28 * self.c_rel * (if (i & 1) == 0 { 1.0 } else { -1.0 })
                 + 0.60 * self.chaos_offset[i];
 
-            // Emergent QIT_2 + Immune wavefield healing gain (`~1.0` near exact unity, modulated by Petz fidelity & M2 heal)
+            // Emergent QIT_2 + Immune wavefield healing gain centered around exact unity (`1.0`),
+            // modulated by zero-mean tissue homeostasis and Petz fidelity without distorting step size.
             self.heal_gain[i] = clamp(
-                1.0 + 0.045 * (self.fidelity - 0.5) * (0.4 + 0.6 * self.m2_heal[i]) * (0.6 + 0.4 * self.planck_open),
-                0.92,
-                1.08,
+                1.0 + 0.025 * (self.m2_heal[i] - 0.5) * (0.5 + 0.5 * self.fidelity)
+                    + 0.015 * (self.fidelity - 0.88) * self.planck_open,
+                0.96,
+                1.04,
             );
 
             q_mom_energy += fabs(self.p_osc[i]) + fabs(self.q_osc[i]);
@@ -1101,6 +1109,39 @@ impl CosmosState {
         let (cm, cm_err) = project_simplex_floored(&raw_metric, 0.35, n_f);
         self.conformal_metric = cm;
         self.max_simplex_err = self.max_simplex_err.max(cm_err);
+
+        // Enforce exact unit-mean conservation on `heal_gain` (`sum == SLOTS`) so Petz recovery
+        // redistributes wavefield amplitude across conformal cells without shifting global rate!
+        let mut h_mean = 0.0;
+        for i in 0..SLOTS {
+            h_mean += self.heal_gain[i];
+        }
+        h_mean /= n_f;
+        if h_mean > 1.0e-9 {
+            for i in 0..SLOTS {
+                self.heal_gain[i] = clamp(self.heal_gain[i] / h_mean, 0.96, 1.04);
+            }
+        }
+
+        // Synthesize strictly positive, mean-1.0 Thermodynamic Helmholtz Free-Energy temperature field:
+        // higher conformal metric / immune alarm / surprise -> lower local T (finer lattice precision);
+        // calmer cells -> slightly higher local T (entropic relaxation toward lower shells).
+        let mut raw_t = [0.0; SLOTS];
+        let bath_ratio = clamp(self.bath_temp / 0.65, 0.72, 1.38);
+        let f_mod = 1.0 + 0.08 * tanh_f64(self.helmholtz_f);
+        for i in 0..SLOTS {
+            let inv_m = 1.0 / clamp(self.conformal_metric[i], 0.40, 2.50);
+            let imm_cool = 1.0 - 0.10 * self.pamp[i] - 0.08 * self.surprise[i];
+            let q_cool = 1.0 - 0.06 * (self.fidelity - 0.5);
+            raw_t[i] = clamp(
+                bath_ratio * f_mod * pow_f64(inv_m, 0.35) * imm_cool * q_cool * (1.0 + 0.08 * self.chaos_offset[i]),
+                0.45,
+                2.20,
+            );
+        }
+        let (ft, ft_err) = project_simplex_floored(&raw_t, 0.45, n_f);
+        self.free_energy_temp = ft;
+        self.max_simplex_err = self.max_simplex_err.max(ft_err);
 
         mean_c /= n_f;
         let mean_mp = q_mom_energy / n_f;
@@ -1125,6 +1166,8 @@ impl CosmosState {
         for i in 0..SLOTS {
             if !self.conformal_metric[i].is_finite()
                 || self.conformal_metric[i] <= 0.0
+                || !self.free_energy_temp[i].is_finite()
+                || self.free_energy_temp[i] <= 0.0
                 || !self.transport_angles[i].is_finite()
                 || !self.heal_gain[i].is_finite()
                 || !self.chem_a[i].is_finite()

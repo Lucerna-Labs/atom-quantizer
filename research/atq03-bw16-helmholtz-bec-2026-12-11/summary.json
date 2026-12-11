@@ -1,0 +1,86 @@
+{
+  "base_delta": 0.6000000238418579,
+  "gates": {
+    "G1_INVARIANTS": true,
+    "G2_ZERO_DEAD_DOMAINS": true,
+    "G3_JAW_DROPPING_VS_TRADITIONAL": true,
+    "G4_BEATS_FLAT_E8_CONTROL": true,
+    "dead_domains": []
+  },
+  "helmholtz_lambda": 0.145,
+  "highlights": {
+    "S1_Atq3_OrderA_200": {
+      "bpw": 2.0427540143330893,
+      "mat_cos": 0.9646525908287668,
+      "swiglu_cos": 0.896619221068666,
+      "swiglu_nmse": 0.19656795342517763
+    },
+    "S1_NoAtom_Flat_E8": {
+      "bpw": 2.052409807840983,
+      "mat_cos": 0.9632776439027203,
+      "swiglu_cos": 0.8928662817096436,
+      "swiglu_nmse": 0.2032201550746368
+    },
+    "S2_Atq3_OrderA_200": {
+      "bpw": 2.077035903930664,
+      "mat_cos": 0.9646685698783575,
+      "swiglu_cos": 0.9087021575966303,
+      "swiglu_nmse": 0.1754474286549286
+    },
+    "S2_NoAtom_Flat_E8": {
+      "bpw": 2.052363713582357,
+      "mat_cos": 0.9633341004153926,
+      "swiglu_cos": 0.9045971076492136,
+      "swiglu_nmse": 0.18343510538117969
+    },
+    "S3_Atq3_OrderA_200": {
+      "bpw": 2.13287353515625,
+      "mat_cos": 0.9734163036907124,
+      "out_cos": 0.9709358018046843,
+      "out_nmse": 0.05781666806892048
+    },
+    "S3_NoAtom_Flat_E8": {
+      "bpw": 2.0568033854166665,
+      "mat_cos": 0.9632936586090473,
+      "out_cos": 0.959700019816847,
+      "out_nmse": 0.08051760380488886
+    }
+  },
+  "num_experts": 4,
+  "suite4": {
+    "quant": {
+      "chunks_written": 6647,
+      "compression_vs_fp8": 4.019471215895478,
+      "effective_bpw": 2.0440925303051816,
+      "elapsed_sec": 416.958895024,
+      "escapes": 1,
+      "max_chem_err": 0.0,
+      "max_herm_err": 0.0,
+      "max_kraus_err": 3.4095816442058113e-15,
+      "max_metab_err": 1.2434497875801752e-14,
+      "max_simplex_err": 7.105427357601002e-15,
+      "max_trace_err": 2.220446049250313e-16,
+      "max_unitary_err": 1.6994940955041512e-7,
+      "mib_per_sec": 12.269398293204372,
+      "min_eig_seen": 0.12407740774806336,
+      "out_bytes": 1334588869,
+      "peak_rss_mib": 39.8203125,
+      "shard_name": "model-00031-of-00062.safetensors",
+      "source_bytes": 5364341544,
+      "tensors_2d": 618,
+      "tensors_raw": 13,
+      "total_params": 5223203350
+    },
+    "skipped": false,
+    "verify": {
+      "chunks_verified": 6647,
+      "file_bytes": 1334588869,
+      "format": "ATQ3",
+      "peak_rss_mib": 20.04296875,
+      "tensors_2d": 618,
+      "tensors_raw": 13,
+      "total_params": 5223203350
+    }
+  },
+  "threads": 24
+}

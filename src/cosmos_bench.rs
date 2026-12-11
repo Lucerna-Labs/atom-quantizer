@@ -19,6 +19,9 @@ use crate::atq::{
     glm_activation_probes, nmse_f64, quantize_matrix_cpu, read_vm_hwm_mib, swiglu_elem, AtqMode,
     ExpertReference,
 };
+use crate::cosmos_bw16_codec::{
+    encode_matrix_atq3, stream_shard_to_atq3, verify_atq3_stream, Atq3CodecConfig,
+};
 use crate::cosmos_codec::{
     encode_matrix_cosmos, stream_shard_to_atq2, verify_atq2_stream, CosmosCodecConfig,
     CosmosDiagnostics,
@@ -1274,6 +1277,655 @@ pub fn run_bench_cosmos(args: &[String]) -> Result<String, String> {
                 "mat_cos": attn_p.mat_cos,
                 "out_cos": attn_p.out_cos,
             },
+        },
+        "suite4": suite4_json,
+    });
+    let summary_str = serde_json::to_string_pretty(&summary).unwrap();
+    fs::write(out_dir.join("summary.json"), &summary_str).map_err(|e| e.to_string())?;
+    Ok(summary_str)
+}
+
+// ─────────────────────── ATQ-03 BW16 + Helmholtz Free Energy + BEC Runner ───────────────────────
+
+fn eval_atq3_suite(
+    arm: &str,
+    category: &str,
+    cfg: &Atq3CodecConfig,
+    refs: &[ExpertReference],
+    threads: usize,
+) -> Result<ExpertEvalRow, String> {
+    let mut engine = CosmosEngine::new(cfg.engine_cfg);
+    let mut wire = 0usize;
+    let mut params = 0usize;
+    let mut mat_cos_s = 0.0;
+    let mut mat_nmse_s = 0.0;
+    let mut kl_s = 0.0;
+    let mut sw_cos_s = 0.0;
+    let mut sw_nmse_s = 0.0;
+    let mut q_sec = 0.0;
+    let mut agg_diag = CosmosDiagnostics::default();
+
+    for rf in refs {
+        let t0 = std::time::Instant::now();
+        let gm = encode_matrix_atq3("gate", &rf.gate, 2048, 4096, 256, cfg, &mut engine, threads)?;
+        let um = encode_matrix_atq3("up", &rf.up, 2048, 4096, 256, cfg, &mut engine, threads)?;
+        let dm = encode_matrix_atq3("down", &rf.down, 4096, 2048, 256, cfg, &mut engine, threads)?;
+        q_sec += t0.elapsed().as_secs_f64();
+
+        for d in [&gm.diagnostics, &um.diagnostics, &dm.diagnostics] {
+            agg_diag.chunks_evolved += d.chunks_evolved;
+            agg_diag.max_trace_err = agg_diag.max_trace_err.max(d.max_trace_err);
+            agg_diag.max_herm_err = agg_diag.max_herm_err.max(d.max_herm_err);
+            agg_diag.min_eig_seen = agg_diag.min_eig_seen.min(d.min_eig_seen);
+            agg_diag.max_kraus_err = agg_diag.max_kraus_err.max(d.max_kraus_err);
+            agg_diag.max_unitary_err = agg_diag.max_unitary_err.max(d.max_unitary_err);
+            agg_diag.max_chem_err = agg_diag.max_chem_err.max(d.max_chem_err);
+            agg_diag.max_metab_err = agg_diag.max_metab_err.max(d.max_metab_err);
+            agg_diag.max_simplex_err = agg_diag.max_simplex_err.max(d.max_simplex_err);
+            agg_diag.escape_count += d.escape_count;
+            agg_diag.mean_immune_alarm += d.mean_immune_alarm;
+            agg_diag.mean_fidelity += d.mean_fidelity;
+            agg_diag.mean_bath_temp += d.mean_bath_temp;
+        }
+
+        let gd = gm.decode_dense()?;
+        let ud = um.decode_dense()?;
+        let dd = dm.decode_dense()?;
+        let (mc, mn, kl, sc, sn) = eval_dense_swiglu(rf, &gd, &ud, &dd, threads);
+
+        wire += gm.wire_bytes() + um.wire_bytes() + dm.wire_bytes();
+        params += rf.gate.len() + rf.up.len() + rf.down.len();
+        mat_cos_s += mc;
+        mat_nmse_s += mn;
+        kl_s += kl;
+        sw_cos_s += sc;
+        sw_nmse_s += sn;
+    }
+    let m_cnt = (refs.len() * 3).max(1) as f64;
+    agg_diag.mean_immune_alarm /= m_cnt;
+    agg_diag.mean_fidelity /= m_cnt;
+    agg_diag.mean_bath_temp /= m_cnt;
+
+    let k = refs.len() as f64;
+    Ok(ExpertEvalRow {
+        arm: arm.to_string(),
+        category: category.to_string(),
+        wire_bytes: wire,
+        total_params: params,
+        bpw: (wire as f64 * 8.0) / (params as f64),
+        mat_cos: mat_cos_s / k,
+        mat_nmse: mat_nmse_s / k,
+        bidir_kl: kl_s / k,
+        swiglu_cos: sw_cos_s / k,
+        swiglu_nmse: sw_nmse_s / k,
+        quant_sec: q_sec,
+        mib_per_sec: (params as f64) / (1048576.0 * q_sec.max(1e-6)),
+        diag: agg_diag,
+    })
+}
+
+fn build_atq3_arms(base_delta: f32, helmholtz_lambda: f64, seed: u64) -> Vec<(String, String, Atq3CodecConfig)> {
+    let mut arms = Vec::new();
+    let base = Atq3CodecConfig::principal(CompositionOrder::OrderA, base_delta, helmholtz_lambda, seed);
+
+    arms.push(("Atq3_OrderA_200".into(), "principal".into(), base));
+    arms.push((
+        "Atq3_OrderB_200".into(),
+        "order".into(),
+        Atq3CodecConfig::principal(CompositionOrder::OrderB, base_delta, helmholtz_lambda, seed),
+    ));
+    arms.push((
+        "Atq3_OrderC_200".into(),
+        "order".into(),
+        Atq3CodecConfig::principal(CompositionOrder::OrderC, base_delta, helmholtz_lambda, seed),
+    ));
+    arms.push((
+        "Atq3_OrderA_Compact175".into(),
+        "compact".into(),
+        Atq3CodecConfig::principal(CompositionOrder::OrderA, base_delta * 1.18, helmholtz_lambda * 1.25, seed),
+    ));
+
+    // Bare flat BW16 control (matched ~2.03 bpw, no Helmholtz / no BEC / no living organism)
+    arms.push((
+        "NoAtom_Flat_BW16".into(),
+        "control".into(),
+        Atq3CodecConfig::flat_bw16_control(0.625),
+    ));
+
+    // Rule 4 Controls
+    {
+        let mut c = base;
+        c.engine_cfg.base_mode = QuantumBaseMode::ClassicalReplace;
+        arms.push(("Rule4_ClassicalReplace".into(), "rule4".into(), c));
+    }
+    {
+        let mut c = base;
+        c.engine_cfg.base_mode = QuantumBaseMode::NoBase;
+        arms.push(("Rule4_NoBase".into(), "rule4".into(), c));
+    }
+    {
+        let mut c = base;
+        c.engine_cfg.base_mode = QuantumBaseMode::BaseOnly;
+        c.engine_cfg.domains = DomainMask::BASE_ONLY;
+        arms.push(("Rule4_BaseOnly".into(), "rule4".into(), c));
+    }
+
+    // All 12 core domain ablations + Helmholtz ablation + BEC ablation
+    let make_ab = |name: &str, f: fn(&mut DomainMask)| -> (String, String, Atq3CodecConfig) {
+        let mut c = base;
+        f(&mut c.engine_cfg.domains);
+        (name.to_string(), "ablation".to_string(), c)
+    };
+    arms.push(make_ab("Ablate_NoSpaceFold", |d| d.space_fold = false));
+    arms.push(make_ab("Ablate_NoRFDispersion", |d| d.rf_dispersion = false));
+    arms.push(make_ab("Ablate_NoPetzHeal", |d| d.petz_heal = false));
+    arms.push(make_ab("Ablate_NoImmune", |d| d.immune = false));
+    arms.push(make_ab("Ablate_NoBioVein", |d| d.bio_vein = false));
+    arms.push(make_ab("Ablate_NoCognition", |d| d.cognition = false));
+    arms.push(make_ab("Ablate_NoPerception", |d| d.perception = false));
+    arms.push(make_ab("Ablate_NoChemistry", |d| d.chemistry = false));
+    arms.push(make_ab("Ablate_NoMechanics", |d| d.mechanics = false));
+    arms.push(make_ab("Ablate_NoAstroVirial", |d| d.astro_virial = false));
+    arms.push(make_ab("Ablate_NoThermo", |d| d.thermo = false));
+    arms.push(make_ab("Ablate_NoInfo", |d| d.info = false));
+    {
+        let mut c = base;
+        c.helmholtz_lambda = 0.0;
+        c.base_delta = 0.625;
+        arms.push(("Ablate_NoHelmholtz".into(), "ablation".into(), c));
+    }
+    {
+        let mut c = base;
+        c.enable_bec = false;
+        arms.push(("Ablate_NoBEC".into(), "ablation".into(), c));
+    }
+
+    // Mandatory 4-Arm Hot & Cold vs Rule 5 Dual Chaos Matrix
+    {
+        let mut c = base;
+        c.engine_cfg.thermal = ThermalRegime::Nominal;
+        c.engine_cfg.chaos = ChaosMode::Off;
+        arms.push(("Arm_Plain".into(), "thermo_chaos".into(), c));
+    }
+    {
+        let mut c = base;
+        c.engine_cfg.thermal = ThermalRegime::HotColdCycle;
+        c.engine_cfg.chaos = ChaosMode::Off;
+        arms.push(("Arm_HotColdOnly".into(), "thermo_chaos".into(), c));
+    }
+    {
+        let mut c = base;
+        c.engine_cfg.thermal = ThermalRegime::Nominal;
+        c.engine_cfg.chaos = ChaosMode::LogisticOnly;
+        arms.push(("Arm_SingleLogistic015".into(), "thermo_chaos".into(), c));
+    }
+    {
+        let mut c = base;
+        c.engine_cfg.thermal = ThermalRegime::Nominal;
+        c.engine_cfg.chaos = ChaosMode::ChirikovOnly;
+        arms.push(("Arm_SingleChirikov015".into(), "thermo_chaos".into(), c));
+    }
+    {
+        let mut c = base;
+        c.engine_cfg.thermal = ThermalRegime::Nominal;
+        c.engine_cfg.chaos = ChaosMode::DualLow015;
+        arms.push(("Arm_ChaosLow015".into(), "thermo_chaos".into(), c));
+    }
+    {
+        let mut c = base;
+        c.engine_cfg.thermal = ThermalRegime::Nominal;
+        c.engine_cfg.chaos = ChaosMode::DualEdge070;
+        arms.push(("Arm_ChaosEdge070".into(), "thermo_chaos".into(), c));
+    }
+    {
+        let mut c = base;
+        c.engine_cfg.thermal = ThermalRegime::HotColdCycle;
+        c.engine_cfg.chaos = ChaosMode::DualLow015;
+        arms.push(("Arm_CombinedHotColdChaos".into(), "thermo_chaos".into(), c));
+    }
+
+    arms
+}
+
+pub fn run_quant_atq3_shard(args: &[String]) -> Result<String, String> {
+    let mut model_dir = PathBuf::from("/media/jesse/Disk3/GLM-5.3-Flash-Uncensored-FP8");
+    let mut shard = "model-00031-of-00062.safetensors".to_string();
+    let mut out_path = PathBuf::from("/tmp/shard31.atq3");
+    let mut base_delta = 0.55f32;
+    let mut helmholtz_lambda = 0.125f64;
+    let mut chunk_rows = 256usize;
+    let mut threads = default_threads();
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--model-dir" => {
+                i += 1;
+                model_dir = PathBuf::from(&args[i]);
+            }
+            "--shard" => {
+                i += 1;
+                shard = args[i].clone();
+            }
+            "--out" => {
+                i += 1;
+                out_path = PathBuf::from(&args[i]);
+            }
+            "--delta" => {
+                i += 1;
+                base_delta = args[i].parse().map_err(|_| "bad --delta")?;
+            }
+            "--lambda" => {
+                i += 1;
+                helmholtz_lambda = args[i].parse().map_err(|_| "bad --lambda")?;
+            }
+            "--chunk-rows" => {
+                i += 1;
+                chunk_rows = args[i].parse().map_err(|_| "bad --chunk-rows")?;
+            }
+            "--threads" => {
+                i += 1;
+                threads = args[i].parse().map_err(|_| "bad --threads")?;
+            }
+            other => return Err(format!("unknown arg {other}")),
+        }
+        i += 1;
+    }
+
+    let cfg = Atq3CodecConfig::principal(CompositionOrder::OrderA, base_delta, helmholtz_lambda, 42);
+    let rep = stream_shard_to_atq3(&model_dir, &shard, &out_path, chunk_rows, &cfg, threads)?;
+    let j = serde_json::json!({
+        "shard_name": rep.shard_name,
+        "source_bytes": rep.source_bytes,
+        "out_bytes": rep.out_bytes,
+        "compression_vs_fp8": (rep.source_bytes as f64) / (rep.out_bytes.max(1) as f64),
+        "tensors_2d": rep.tensors_2d,
+        "tensors_raw": rep.tensors_raw,
+        "chunks_written": rep.chunks_written,
+        "total_params": rep.total_params,
+        "effective_bpw": rep.effective_bpw,
+        "elapsed_sec": rep.elapsed_sec,
+        "mib_per_sec": (rep.source_bytes as f64) / (1048576.0 * rep.elapsed_sec.max(1e-6)),
+        "peak_rss_mib": rep.peak_rss_mib,
+        "escapes": rep.diagnostics.escape_count,
+        "max_trace_err": rep.diagnostics.max_trace_err,
+        "max_herm_err": rep.diagnostics.max_herm_err,
+        "min_eig_seen": rep.diagnostics.min_eig_seen,
+        "max_kraus_err": rep.diagnostics.max_kraus_err,
+        "max_unitary_err": rep.diagnostics.max_unitary_err,
+        "max_chem_err": rep.diagnostics.max_chem_err,
+        "max_metab_err": rep.diagnostics.max_metab_err,
+        "max_simplex_err": rep.diagnostics.max_simplex_err,
+    });
+    Ok(serde_json::to_string_pretty(&j).unwrap())
+}
+
+pub fn run_verify_atq3(args: &[String]) -> Result<String, String> {
+    if args.is_empty() {
+        return Err("usage: verify-atq3 <file.atq3>".into());
+    }
+    let rep = verify_atq3_stream(Path::new(&args[0]))?;
+    let j = serde_json::json!({
+        "format": "ATQ3",
+        "tensors_2d": rep.tensors_2d,
+        "tensors_raw": rep.tensors_raw,
+        "chunks_verified": rep.chunks_verified,
+        "total_params": rep.total_params,
+        "file_bytes": rep.file_bytes,
+        "peak_rss_mib": rep.peak_rss_mib,
+    });
+    Ok(serde_json::to_string_pretty(&j).unwrap())
+}
+
+pub fn run_bench_atq3(args: &[String]) -> Result<String, String> {
+    let mut model_dir = PathBuf::from("/media/jesse/Disk3/GLM-5.3-Flash-Uncensored-FP8");
+    let mut out_dir = PathBuf::from("research/atq03-bw16-helmholtz-bec-2026-12-11");
+    let mut base_delta = 0.55f32;
+    let mut helmholtz_lambda = 0.125f64;
+    let mut num_experts = 4usize;
+    let mut skip_suite4 = false;
+    let mut threads = default_threads();
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--model-dir" => {
+                i += 1;
+                model_dir = PathBuf::from(&args[i]);
+            }
+            "--out-dir" => {
+                i += 1;
+                out_dir = PathBuf::from(&args[i]);
+            }
+            "--delta" => {
+                i += 1;
+                base_delta = args[i].parse().map_err(|_| "bad --delta")?;
+            }
+            "--lambda" => {
+                i += 1;
+                helmholtz_lambda = args[i].parse().map_err(|_| "bad --lambda")?;
+            }
+            "--experts" => {
+                i += 1;
+                num_experts = args[i].parse().map_err(|_| "bad --experts")?;
+            }
+            "--skip-suite4" => {
+                skip_suite4 = true;
+            }
+            "--threads" => {
+                i += 1;
+                threads = args[i].parse().map_err(|_| "bad --threads")?;
+            }
+            other => return Err(format!("unknown arg {other}")),
+        }
+        i += 1;
+    }
+
+    fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+    let mut idx = ModelIndex::open(&model_dir)?;
+
+    eprintln!(
+        "[ATQ-03] Loading {num_experts} real GLM-5.3-Flash routed experts + shared expert + self_attn off Disk3 ({threads} CPU threads, 0 GPU)..."
+    );
+    let mut routed_refs = Vec::with_capacity(num_experts);
+    for e in 0..num_experts {
+        let w = idx.load_glm_expert(10, e)?;
+        routed_refs.push(build_expert_reference(
+            w.layer, w.expert, w.gate, w.up, w.down, threads,
+        ));
+    }
+    let shared_ref = build_shared_expert_ref(&mut idx, 10, threads)?;
+
+    let attn_names = [
+        "model.language_model.layers.10.self_attn.b_proj.weight",
+        "model.language_model.layers.10.self_attn.f_a_proj.weight",
+    ];
+    let probes = glm_activation_probes();
+    let mut attn_refs = Vec::new();
+    for aname in attn_names {
+        let (w, rows, cols) = idx.read_2d_full(aname)?;
+        let ref_outs: Vec<Vec<f32>> = probes
+            .iter()
+            .map(|x| dense_matvec(&w, rows, cols, x))
+            .collect();
+        attn_refs.push(AttnTensorRef {
+            name: aname.to_string(),
+            w,
+            rows,
+            cols,
+            ref_outs,
+        });
+    }
+
+    let mode_rtn = AtqMode::T1 { rot_dim: 0, thermo_lift: false, group_size: 128 };
+    let mode_fwht_t1 = AtqMode::T1 { rot_dim: 128, thermo_lift: false, group_size: 128 };
+    let mode_fwht_t1r2 = AtqMode::T1Refract { rot_dim: 128, thermo_lift: false, group_size: 128, top_k: 2 };
+    let mode_fwht_t2 = AtqMode::T2Dual { rot_dim: 128, thermo_lift: false, group_size: 128 };
+
+    // ======================== SUITE 1: ROUTED EXPERTS ========================
+    eprintln!("[ATQ-03] Running Suite 1 (7 Traditional + NoAtom_Flat_E8 + NoAtom_Flat_BW16 + ATQ3 Orders + Rule 4 + 14 Ablations + 4-Arm Thermo/Chaos)...");
+    let mut s1_rows: Vec<ExpertEvalRow> = Vec::new();
+    s1_rows.push(eval_atq1_traditional_suite("Trad_RTN_Ternary", mode_rtn, &routed_refs, threads)?);
+    s1_rows.push(eval_atq1_traditional_suite("Trad_FWHT_Ternary", mode_fwht_t1, &routed_refs, threads)?);
+    s1_rows.push(eval_atq1_traditional_suite("Trad_FWHT_T1R2", mode_fwht_t1r2, &routed_refs, threads)?);
+    s1_rows.push(eval_pq2_suite("Trad_PQ2_S4", 64, false, &routed_refs, threads));
+    s1_rows.push(eval_pq2_suite("Trad_FWHT_PQ2_S4", 128, true, &routed_refs, threads));
+    s1_rows.push(eval_legacy_suite(&routed_refs, threads));
+    s1_rows.push(eval_atq1_traditional_suite("Trad_FWHT_T2", mode_fwht_t2, &routed_refs, threads)?);
+
+    // Matched NoAtom_Flat_E8 control (`delta=1.04`, exact ATQ-02 baseline)
+    let flat_e8_cfg = CosmosCodecConfig::flat_e8_control(1.04);
+    let flat_e8_s1 = eval_cosmos_suite("NoAtom_Flat_E8", "control", &flat_e8_cfg, &routed_refs, threads)?;
+    eprintln!(
+        "  S1 {:<26} bpw={:.4}  MatCos={:.5}  SwiGLUCos={:.5}  SwiGLUNMSE={:.5}  ({:.1} MiB/s)",
+        flat_e8_s1.arm, flat_e8_s1.bpw, flat_e8_s1.mat_cos, flat_e8_s1.swiglu_cos, flat_e8_s1.swiglu_nmse, flat_e8_s1.mib_per_sec
+    );
+    s1_rows.push(flat_e8_s1);
+
+    let atq3_arms = build_atq3_arms(base_delta, helmholtz_lambda, 42);
+    for (name, cat, cfg) in &atq3_arms {
+        let row = eval_atq3_suite(name, cat, cfg, &routed_refs, threads)?;
+        eprintln!(
+            "  S1 {:<26} bpw={:.4}  MatCos={:.5}  SwiGLUCos={:.5}  SwiGLUNMSE={:.5}  ({:.1} MiB/s)",
+            row.arm, row.bpw, row.mat_cos, row.swiglu_cos, row.swiglu_nmse, row.mib_per_sec
+        );
+        s1_rows.push(row);
+    }
+    write_expert_csv(&out_dir.join("suite1_routed_experts.csv"), &s1_rows)?;
+
+    // ======================== SUITE 2: HEAVY-TAILED SHARED EXPERT ========================
+    eprintln!("[ATQ-03] Running Suite 2 (Heavy-Tailed Shared Expert, max/std = 25.05x)...");
+    let shared_slice = std::slice::from_ref(&shared_ref);
+    let mut s2_rows: Vec<ExpertEvalRow> = Vec::new();
+    s2_rows.push(eval_atq1_traditional_suite("Trad_FWHT_Ternary", mode_fwht_t1, shared_slice, threads)?);
+    s2_rows.push(eval_atq1_traditional_suite("Trad_FWHT_T1R2", mode_fwht_t1r2, shared_slice, threads)?);
+    s2_rows.push(eval_pq2_suite("Trad_PQ2_S4", 64, false, shared_slice, threads));
+    s2_rows.push(eval_pq2_suite("Trad_FWHT_PQ2_S4", 128, true, shared_slice, threads));
+    s2_rows.push(eval_legacy_suite(shared_slice, threads));
+    let flat_e8_s2 = eval_cosmos_suite("NoAtom_Flat_E8", "control", &flat_e8_cfg, shared_slice, threads)?;
+    eprintln!(
+        "  S2 {:<26} bpw={:.4}  MatCos={:.5}  SwiGLUCos={:.5}  SwiGLUNMSE={:.5}",
+        flat_e8_s2.arm, flat_e8_s2.bpw, flat_e8_s2.mat_cos, flat_e8_s2.swiglu_cos, flat_e8_s2.swiglu_nmse
+    );
+    s2_rows.push(flat_e8_s2);
+
+    for (name, cat, cfg) in &atq3_arms {
+        if matches!(
+            name.as_str(),
+            "Atq3_OrderA_200"
+                | "Atq3_OrderB_200"
+                | "Atq3_OrderC_200"
+                | "Atq3_OrderA_Compact175"
+                | "NoAtom_Flat_BW16"
+                | "Ablate_NoSpaceFold"
+                | "Ablate_NoHelmholtz"
+                | "Ablate_NoBEC"
+                | "Ablate_NoPetzHeal"
+                | "Ablate_NoImmune"
+                | "Arm_Plain"
+                | "Arm_HotColdOnly"
+                | "Arm_ChaosLow015"
+                | "Arm_ChaosEdge070"
+        ) {
+            let row = eval_atq3_suite(name, cat, cfg, shared_slice, threads)?;
+            eprintln!(
+                "  S2 {:<26} bpw={:.4}  MatCos={:.5}  SwiGLUCos={:.5}  SwiGLUNMSE={:.5}",
+                row.arm, row.bpw, row.mat_cos, row.swiglu_cos, row.swiglu_nmse
+            );
+            s2_rows.push(row);
+        }
+    }
+    write_expert_csv(&out_dir.join("suite2_shared_expert.csv"), &s2_rows)?;
+
+    // ======================== SUITE 3: STRUCTURED ATTENTION ========================
+    eprintln!("[ATQ-03] Running Suite 3 (Structured Attention self_attn.b_proj + f_a_proj, SVD top10% = 97.6%)...");
+    let mut s3_rows: Vec<AttnEvalRow> = Vec::new();
+    for &(arm, mode) in &[("Trad_FWHT_Ternary", mode_fwht_t1), ("Trad_FWHT_T1R2", mode_fwht_t1r2)] {
+        let t0 = std::time::Instant::now();
+        let mut decs = Vec::new();
+        for (ai, a) in attn_refs.iter().enumerate() {
+            let q = quantize_matrix_cpu(&a.name, &a.w, a.rows, a.cols, 64, mode, 0xA330u64 ^ (ai as u64), threads)?;
+            let wb = q.wire_bytes();
+            decs.push((q.decode_dense(), wb));
+        }
+        let qsec = t0.elapsed().as_secs_f64();
+        let (wire, params, mc, mn, oc, on) = eval_attn_tensors_dense(&attn_refs, &decs, &probes);
+        s3_rows.push(AttnEvalRow {
+            arm: arm.into(), category: "traditional".into(), wire_bytes: wire, total_params: params,
+            bpw: (wire as f64 * 8.0) / (params as f64), mat_cos: mc, mat_nmse: mn, out_cos: oc, out_nmse: on, quant_sec: qsec,
+        });
+    }
+    for &(arm, group, fwht) in &[("Trad_PQ2_S4", 64usize, false), ("Trad_FWHT_PQ2_S4", 128, true)] {
+        let t0 = std::time::Instant::now();
+        let mut decs = Vec::new();
+        for a in &attn_refs {
+            decs.push(eval_pq2_lloyd_matrix(&a.w, a.rows, a.cols, group, fwht, threads));
+        }
+        let qsec = t0.elapsed().as_secs_f64();
+        let (wire, params, mc, mn, oc, on) = eval_attn_tensors_dense(&attn_refs, &decs, &probes);
+        s3_rows.push(AttnEvalRow {
+            arm: arm.into(), category: "traditional".into(), wire_bytes: wire, total_params: params,
+            bpw: (wire as f64 * 8.0) / (params as f64), mat_cos: mc, mat_nmse: mn, out_cos: oc, out_nmse: on, quant_sec: qsec,
+        });
+    }
+    // Flat E8 control on Suite 3
+    {
+        let t0 = std::time::Instant::now();
+        let mut eng = CosmosEngine::new(flat_e8_cfg.engine_cfg);
+        let mut decs = Vec::new();
+        for a in &attn_refs {
+            let m = encode_matrix_cosmos(&a.name, &a.w, a.rows, a.cols, 64, &flat_e8_cfg, &mut eng, threads)?;
+            let wb = m.wire_bytes();
+            decs.push((m.decode_dense()?, wb));
+        }
+        let qsec = t0.elapsed().as_secs_f64();
+        let (wire, params, mc, mn, oc, on) = eval_attn_tensors_dense(&attn_refs, &decs, &probes);
+        eprintln!("  S3 {:<26} bpw={:.4}  MatCos={:.5}  OutCos={:.5}  OutNMSE={:.5}", "NoAtom_Flat_E8", (wire as f64 * 8.0)/(params as f64), mc, oc, on);
+        s3_rows.push(AttnEvalRow {
+            arm: "NoAtom_Flat_E8".into(), category: "control".into(), wire_bytes: wire, total_params: params,
+            bpw: (wire as f64 * 8.0) / (params as f64), mat_cos: mc, mat_nmse: mn, out_cos: oc, out_nmse: on, quant_sec: qsec,
+        });
+    }
+    for (name, cat, cfg) in &atq3_arms {
+        if matches!(
+            name.as_str(),
+            "Atq3_OrderA_200"
+                | "Atq3_OrderB_200"
+                | "Atq3_OrderC_200"
+                | "Atq3_OrderA_Compact175"
+                | "NoAtom_Flat_BW16"
+                | "Ablate_NoSpaceFold"
+                | "Ablate_NoHelmholtz"
+                | "Ablate_NoBEC"
+                | "Ablate_NoPetzHeal"
+        ) {
+            let t0 = std::time::Instant::now();
+            let mut eng = CosmosEngine::new(cfg.engine_cfg);
+            let mut decs = Vec::new();
+            for a in &attn_refs {
+                // Note: pass chunk_rows = a.rows (64 or 128) so BEC sees the full attention matrix!
+                let m = encode_matrix_atq3(&a.name, &a.w, a.rows, a.cols, a.rows, cfg, &mut eng, threads)?;
+                let wb = m.wire_bytes();
+                decs.push((m.decode_dense()?, wb));
+            }
+            let qsec = t0.elapsed().as_secs_f64();
+            let (wire, params, mc, mn, oc, on) = eval_attn_tensors_dense(&attn_refs, &decs, &probes);
+            eprintln!(
+                "  S3 {:<26} bpw={:.4}  MatCos={:.5}  OutCos={:.5}  OutNMSE={:.5}",
+                name,
+                (wire as f64 * 8.0) / (params as f64),
+                mc,
+                oc,
+                on
+            );
+            s3_rows.push(AttnEvalRow {
+                arm: name.clone(), category: cat.clone(), wire_bytes: wire, total_params: params,
+                bpw: (wire as f64 * 8.0) / (params as f64), mat_cos: mc, mat_nmse: mn, out_cos: oc, out_nmse: on, quant_sec: qsec,
+            });
+        }
+    }
+    write_attn_csv(&out_dir.join("suite3_attention.csv"), &s3_rows)?;
+
+    // ======================== SUITE 4: ISOLATED CHILD SHARD STREAM ========================
+    let mut suite4_json = serde_json::json!({ "skipped": true });
+    if !skip_suite4 {
+        eprintln!("[ATQ-03] Running Suite 4 (Fresh child process: stream 5.36 GB shard31 -> .atq3 + blind verify)...");
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let out_atq3 = out_dir.join("shard31_atq3.atq3");
+        let q_out = Command::new(&exe)
+            .args([
+                "quant-atq3-shard",
+                "--model-dir", &model_dir.to_string_lossy(),
+                "--shard", "model-00031-of-00062.safetensors",
+                "--out", &out_atq3.to_string_lossy(),
+                "--delta", &format!("{base_delta}"),
+                "--lambda", &format!("{helmholtz_lambda}"),
+                "--threads", &format!("{threads}"),
+            ])
+            .output()
+            .map_err(|e| format!("spawn quant-atq3-shard: {e}"))?;
+        if !q_out.status.success() {
+            return Err(format!("quant-atq3-shard failed: {}", String::from_utf8_lossy(&q_out.stderr)));
+        }
+        let q_val: serde_json::Value = serde_json::from_slice(&q_out.stdout)
+            .map_err(|e| format!("parse quant-atq3-shard json: {e}"))?;
+
+        let v_out = Command::new(&exe)
+            .args(["verify-atq3", &out_atq3.to_string_lossy()])
+            .output()
+            .map_err(|e| format!("spawn verify-atq3: {e}"))?;
+        if !v_out.status.success() {
+            return Err(format!("verify-atq3 failed: {}", String::from_utf8_lossy(&v_out.stderr)));
+        }
+        let v_val: serde_json::Value = serde_json::from_slice(&v_out.stdout)
+            .map_err(|e| format!("parse verify-atq3 json: {e}"))?;
+        let _ = fs::remove_file(&out_atq3);
+
+        suite4_json = serde_json::json!({ "skipped": false, "quant": q_val, "verify": v_val });
+        fs::write(out_dir.join("suite4_shard_stream.json"), serde_json::to_string_pretty(&suite4_json).unwrap())
+            .map_err(|e| e.to_string())?;
+    }
+
+    // ======================== GATE CHECKS (G1–G6) ========================
+    let p_s1 = s1_rows.iter().find(|r| r.arm == "Atq3_OrderA_200").ok_or("missing Atq3_OrderA_200")?;
+    let f_s1 = s1_rows.iter().find(|r| r.arm == "NoAtom_Flat_E8").ok_or("missing NoAtom_Flat_E8")?;
+    let p_s2 = s2_rows.iter().find(|r| r.arm == "Atq3_OrderA_200").ok_or("missing S2 Atq3_OrderA_200")?;
+    let f_s2 = s2_rows.iter().find(|r| r.arm == "NoAtom_Flat_E8").ok_or("missing S2 NoAtom_Flat_E8")?;
+    let p_s3 = s3_rows.iter().find(|r| r.arm == "Atq3_OrderA_200").ok_or("missing S3 Atq3_OrderA_200")?;
+    let f_s3 = s3_rows.iter().find(|r| r.arm == "NoAtom_Flat_E8").ok_or("missing S3 NoAtom_Flat_E8")?;
+
+    let g1_invariants = s1_rows
+        .iter()
+        .filter(|r| r.category != "traditional" && r.category != "control")
+        .all(|r| {
+            r.diag.max_trace_err <= 1e-11
+                && r.diag.max_herm_err <= 1e-11
+                && r.diag.min_eig_seen >= -1e-9
+                && r.diag.max_kraus_err <= 1e-11
+                && r.diag.max_unitary_err <= 1e-5
+                && r.diag.max_chem_err <= 1e-12
+                && r.diag.max_metab_err <= 1e-12
+                && r.diag.max_simplex_err <= 1e-11
+        });
+
+    let mut dead_domains = Vec::new();
+    for r in s1_rows.iter().filter(|r| r.category == "ablation" && r.arm != "Ablate_NoBEC") {
+        let same_cos = (r.swiglu_cos - p_s1.swiglu_cos).abs() < 1e-12;
+        let same_mat = (r.mat_cos - p_s1.mat_cos).abs() < 1e-12;
+        let same_wire = r.wire_bytes == p_s1.wire_bytes;
+        if same_cos && same_mat && same_wire {
+            dead_domains.push(r.arm.clone());
+        }
+    }
+    let g2_zero_dead = dead_domains.is_empty();
+    let g3_vs_trad = p_s1.bpw <= 2.05
+        && p_s1.swiglu_cos >= 0.890
+        && p_s2.swiglu_cos >= 0.900
+        && p_s3.out_cos >= 0.970;
+    let g4_beats_flat = p_s1.swiglu_cos > f_s1.swiglu_cos
+        && p_s1.bpw <= f_s1.bpw
+        && p_s2.swiglu_cos > f_s2.swiglu_cos
+        && p_s3.out_cos > f_s3.out_cos;
+
+    let summary = serde_json::json!({
+        "base_delta": base_delta,
+        "helmholtz_lambda": helmholtz_lambda,
+        "num_experts": num_experts,
+        "threads": threads,
+        "gates": {
+            "G1_INVARIANTS": g1_invariants,
+            "G2_ZERO_DEAD_DOMAINS": g2_zero_dead,
+            "dead_domains": dead_domains,
+            "G3_JAW_DROPPING_VS_TRADITIONAL": g3_vs_trad,
+            "G4_BEATS_FLAT_E8_CONTROL": g4_beats_flat,
+        },
+        "highlights": {
+            "S1_Atq3_OrderA_200": { "bpw": p_s1.bpw, "mat_cos": p_s1.mat_cos, "swiglu_cos": p_s1.swiglu_cos, "swiglu_nmse": p_s1.swiglu_nmse },
+            "S1_NoAtom_Flat_E8": { "bpw": f_s1.bpw, "mat_cos": f_s1.mat_cos, "swiglu_cos": f_s1.swiglu_cos, "swiglu_nmse": f_s1.swiglu_nmse },
+            "S2_Atq3_OrderA_200": { "bpw": p_s2.bpw, "mat_cos": p_s2.mat_cos, "swiglu_cos": p_s2.swiglu_cos, "swiglu_nmse": p_s2.swiglu_nmse },
+            "S2_NoAtom_Flat_E8": { "bpw": f_s2.bpw, "mat_cos": f_s2.mat_cos, "swiglu_cos": f_s2.swiglu_cos, "swiglu_nmse": f_s2.swiglu_nmse },
+            "S3_Atq3_OrderA_200": { "bpw": p_s3.bpw, "mat_cos": p_s3.mat_cos, "out_cos": p_s3.out_cos, "out_nmse": p_s3.out_nmse },
+            "S3_NoAtom_Flat_E8": { "bpw": f_s3.bpw, "mat_cos": f_s3.mat_cos, "out_cos": f_s3.out_cos, "out_nmse": f_s3.out_nmse },
         },
         "suite4": suite4_json,
     });

@@ -1,0 +1,35 @@
+{
+  "quant": {
+    "chunks_written": 6647,
+    "compression_vs_fp8": 4.019471215895478,
+    "effective_bpw": 2.0440925303051816,
+    "elapsed_sec": 416.958895024,
+    "escapes": 1,
+    "max_chem_err": 0.0,
+    "max_herm_err": 0.0,
+    "max_kraus_err": 3.4095816442058113e-15,
+    "max_metab_err": 1.2434497875801752e-14,
+    "max_simplex_err": 7.105427357601002e-15,
+    "max_trace_err": 2.220446049250313e-16,
+    "max_unitary_err": 1.6994940955041512e-7,
+    "mib_per_sec": 12.269398293204372,
+    "min_eig_seen": 0.12407740774806336,
+    "out_bytes": 1334588869,
+    "peak_rss_mib": 39.8203125,
+    "shard_name": "model-00031-of-00062.safetensors",
+    "source_bytes": 5364341544,
+    "tensors_2d": 618,
+    "tensors_raw": 13,
+    "total_params": 5223203350
+  },
+  "skipped": false,
+  "verify": {
+    "chunks_verified": 6647,
+    "file_bytes": 1334588869,
+    "format": "ATQ3",
+    "peak_rss_mib": 20.04296875,
+    "tensors_2d": 618,
+    "tensors_raw": 13,
+    "total_params": 5223203350
+  }
+}

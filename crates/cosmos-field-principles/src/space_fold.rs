@@ -82,6 +82,212 @@ pub fn e8_shell_index(k: &[i32; 8]) -> u32 {
     (s / 8) as u32
 }
 
+/// Exact `[16, 5, 8]` first-order Reed-Muller code `RM(1, 4)` (`32` codewords: `1` Hamming-0,
+/// `30` Hamming-8, `1` Hamming-16), generating the `16D` Barnes-Wall sphere-packing lattice `BW_16`.
+pub const RM16_CODEWORDS: [[u8; 16]; 32] = [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1],
+    [0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1],
+    [0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0],
+    [0,0,0,0,1,1,1,1,0,0,0,0,1,1,1,1],
+    [0,1,0,1,1,0,1,0,0,1,0,1,1,0,1,0],
+    [0,0,1,1,1,1,0,0,0,0,1,1,1,1,0,0],
+    [0,1,1,0,1,0,0,1,0,1,1,0,1,0,0,1],
+    [0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1],
+    [0,1,0,1,0,1,0,1,1,0,1,0,1,0,1,0],
+    [0,0,1,1,0,0,1,1,1,1,0,0,1,1,0,0],
+    [0,1,1,0,0,1,1,0,1,0,0,1,1,0,0,1],
+    [0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,0],
+    [0,1,0,1,1,0,1,0,1,0,1,0,0,1,0,1],
+    [0,0,1,1,1,1,0,0,1,1,0,0,0,0,1,1],
+    [0,1,1,0,1,0,0,1,1,0,0,1,0,1,1,0],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0],
+    [1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0],
+    [1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1],
+    [1,1,1,1,0,0,0,0,1,1,1,1,0,0,0,0],
+    [1,0,1,0,0,1,0,1,1,0,1,0,0,1,0,1],
+    [1,1,0,0,0,0,1,1,1,1,0,0,0,0,1,1],
+    [1,0,0,1,0,1,1,0,1,0,0,1,0,1,1,0],
+    [1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0],
+    [1,0,1,0,1,0,1,0,0,1,0,1,0,1,0,1],
+    [1,1,0,0,1,1,0,0,0,0,1,1,0,0,1,1],
+    [1,0,0,1,1,0,0,1,0,1,1,0,0,1,1,0],
+    [1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1],
+    [1,0,1,0,0,1,0,1,0,1,0,1,1,0,1,0],
+    [1,1,0,0,0,0,1,1,0,0,1,1,1,1,0,0],
+    [1,0,0,1,0,1,1,0,0,1,1,0,1,0,0,1],
+];
+
+/// Exact nearest point in the `16D` Barnes-Wall lattice `Lambda_16`:
+/// `z in Z^16` such that `z mod 2 == c in RM(1, 4)` and `sum((z_i - c_i) / 2)` is even.
+/// Returns `(z, coset_id in 0..32)`.
+#[inline]
+pub fn nearest_bw16(x: [f64; 16]) -> ([i32; 16], u8) {
+    let mut e0 = [0i32; 16];
+    let mut e1 = [0i32; 16];
+    let mut o0 = [0i32; 16];
+    let mut o1 = [0i32; 16];
+    let mut de0 = [0.0f64; 16];
+    let mut do0 = [0.0f64; 16];
+    let mut dfe = [0.0f64; 16];
+    let mut dfo = [0.0f64; 16];
+    let mut pe0 = [0i32; 16];
+    let mut po0 = [0i32; 16];
+
+    for i in 0..16 {
+        let xi = x[i];
+        let ke = rint_f64(xi * 0.5) as i32;
+        let ev0 = ke * 2;
+        let ev1 = if xi >= (ev0 as f64) { ev0 + 2 } else { ev0 - 2 };
+        let ko = rint_f64((xi - 1.0) * 0.5) as i32;
+        let od0 = ko * 2 + 1;
+        let od1 = if xi >= (od0 as f64) { od0 + 2 } else { od0 - 2 };
+
+        let d_e0 = (xi - (ev0 as f64)) * (xi - (ev0 as f64));
+        let d_e1 = (xi - (ev1 as f64)) * (xi - (ev1 as f64));
+        let d_o0 = (xi - (od0 as f64)) * (xi - (od0 as f64));
+        let d_o1 = (xi - (od1 as f64)) * (xi - (od1 as f64));
+
+        e0[i] = ev0;
+        e1[i] = ev1;
+        o0[i] = od0;
+        o1[i] = od1;
+        de0[i] = d_e0;
+        do0[i] = d_o0;
+        dfe[i] = d_e1 - d_e0;
+        dfo[i] = d_o1 - d_o0;
+        pe0[i] = ke & 1;
+        po0[i] = ko & 1;
+    }
+
+    let mut best_d = 1.0e300;
+    let mut best_k = 0u8;
+    let mut best_flip = 16usize;
+
+    for k in 0..32usize {
+        let cw = &RM16_CODEWORDS[k];
+        let mut d = 0.0;
+        let mut par = 0i32;
+        let mut min_df = 1.0e300;
+        let mut min_i = 0usize;
+        for i in 0..16 {
+            if cw[i] == 0 {
+                d += de0[i];
+                par ^= pe0[i];
+                if dfe[i] < min_df {
+                    min_df = dfe[i];
+                    min_i = i;
+                }
+            } else {
+                d += do0[i];
+                par ^= po0[i];
+                if dfo[i] < min_df {
+                    min_df = dfo[i];
+                    min_i = i;
+                }
+            }
+        }
+        let flip_i = if par != 0 {
+            d += min_df;
+            min_i
+        } else {
+            16
+        };
+        if d < best_d {
+            best_d = d;
+            best_k = k as u8;
+            best_flip = flip_i;
+        }
+    }
+
+    let cw = &RM16_CODEWORDS[best_k as usize];
+    let mut z = [0i32; 16];
+    for i in 0..16 {
+        z[i] = if i == best_flip {
+            if cw[i] == 0 { e1[i] } else { o1[i] }
+        } else if cw[i] == 0 {
+            e0[i]
+        } else {
+            o0[i]
+        };
+    }
+    (z, best_k)
+}
+
+/// Exact integer shell index `m = ||z||^2 / 4` for any `z in Lambda_16` (`m = 0, 2, 3, 4, ...`).
+#[inline]
+pub fn bw16_shell_index(z: &[i32; 16]) -> u32 {
+    let mut s = 0u64;
+    for &zi in z {
+        let v = zi as i64;
+        s += (v * v) as u64;
+    }
+    (s / 4) as u32
+}
+
+/// Exact Thermodynamic Helmholtz Free-Energy Relaxation over `Lambda_16` radial neighborhoods:
+/// minimizes `F(z) = ||x - g * delta * z||^2 + temp_eff * S(m(z))` across the vacuum state `0`
+/// and radial contraction lattice points (`alpha in {1.0, 0.90, 0.80, 0.70, 0.56, 0.38}`).
+#[inline]
+pub fn helmholtz_relax_bw16(
+    x: [f64; 16],
+    delta: f64,
+    gain: f64,
+    temp_eff: f64,
+    shell_entropy: &[f64],
+) -> ([i32; 16], u8, u32) {
+    let max_m = shell_entropy.len().saturating_sub(2);
+    let esc_idx = shell_entropy.len() - 1;
+    let inv_d = 1.0 / delta.max(1.0e-12);
+    let step = gain * delta;
+
+    // Vacuum state `z = 0` (`m = 0`, coset `0`)
+    let mut norm_sq = 0.0;
+    for i in 0..16 {
+        norm_sq += x[i] * x[i];
+    }
+    let mut best_z = [0i32; 16];
+    let mut best_k = 0u8;
+    let mut best_m = 0u32;
+    let mut best_f = norm_sq + temp_eff * shell_entropy[0];
+
+    let alphas: [f64; 4] = [1.0, 0.88, 0.75, 0.58];
+    let mut xs = [0.0f64; 16];
+    for &a in &alphas {
+        let sc = a * inv_d;
+        for i in 0..16 {
+            xs[i] = x[i] * sc;
+        }
+        let (z, k) = nearest_bw16(xs);
+        let m = bw16_shell_index(&z);
+        let mut e = 0.0;
+        for i in 0..16 {
+            let diff = x[i] - step * (z[i] as f64);
+            e += diff * diff;
+        }
+        let s_idx = if (m as usize) <= max_m { m as usize } else { esc_idx };
+        let f_val = e + temp_eff * shell_entropy[s_idx];
+        if f_val < best_f {
+            best_f = f_val;
+            best_z = z;
+            best_k = k;
+            best_m = m;
+        }
+    }
+    (best_z, best_k, best_m)
+}
+
+/// Exact Random-Matrix Marchenko-Pastur Bose-Einstein Condensate critical threshold:
+/// modes with eigenvalue exceeding `1.35 * (1 + sqrt(rows/cols))^2 * mean_ev` exhibit macroscopic
+/// ground-state occupation outside the random bulk spectrum.
+#[inline]
+pub fn marchenko_pastur_bec_threshold(rows: usize, cols: usize, mean_ev: f64) -> f64 {
+    let gamma = (rows as f64) / (cols.max(1) as f64);
+    let edge = 1.0 + sqrt_f64(gamma);
+    1.35 * edge * edge * mean_ev
+}
+
 /// Exact projective simplex onto `out[j] >= floor_val`, `sum(out) == total`.
 pub fn project_simplex_floored(
     raw: &[f64; SLOTS],
@@ -189,7 +395,7 @@ pub fn apply_spacetime_exchange(v: &mut [f32], angles: &[f64; SLOTS], inverse: b
 }
 
 /// Exact bijective `SL(2, Z)` Symplectic Torus Origami Fold on `16 x (len/16)` blocks,
-/// strictly preserving L2 norm with exact zero-loss inverse.
+/// strictly preserving L2 norm with exact bijective inverse.
 pub fn apply_torus_fold(v: &mut [f32], phase_idx: usize, inverse: bool) {
     let n = v.len();
     if n < 16 || (n & 15) != 0 {

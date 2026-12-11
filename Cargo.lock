@@ -22,6 +22,7 @@ name = "atom-quantizer"
 version = "0.2.4"
 dependencies = [
  "basis-engine",
+ "cosmos-field-engine",
  "cudarc",
  "flate2",
  "qit-perception-engine",
@@ -62,6 +63,17 @@ name = "cfg-if"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
+
+[[package]]
+name = "cosmos-field-engine"
+version = "0.1.0"
+dependencies = [
+ "cosmos-field-principles",
+]
+
+[[package]]
+name = "cosmos-field-principles"
+version = "0.1.0"
 
 [[package]]
 name = "cpufeatures"

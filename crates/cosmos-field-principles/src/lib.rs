@@ -11,8 +11,9 @@ pub mod space_fold;
 pub use living_domains::{ChaosMode, CosmosState, QuantumBaseMode, ThermalRegime, CLONES, METAB_TOTAL};
 pub use space_fold::{
     apply_anyon_braid, apply_mera_disentangler, apply_rf_airy_dispersion,
-    apply_spacetime_exchange, apply_torus_fold, e8_shell_index, nearest_d8, nearest_e8,
-    project_simplex_floored, relative_norm_err_f32, SLOTS,
+    apply_spacetime_exchange, apply_torus_fold, bw16_shell_index, e8_shell_index,
+    helmholtz_relax_bw16, marchenko_pastur_bec_threshold, nearest_bw16, nearest_d8, nearest_e8,
+    project_simplex_floored, relative_norm_err_f32, RM16_CODEWORDS, SLOTS,
 };
 
 #[cfg(test)]
@@ -33,6 +34,26 @@ mod tests {
         assert_eq!(e8_shell_index(&k2), 1);
         assert_eq!(k2, [1, 1, 1, 1, 1, 1, 1, 1]);
         assert!((q2[0] - 0.5).abs() < 1e-12);
+
+        // Verify 16D Barnes-Wall Lambda_16 nearest point & minimum shell m=2 (||z||^2 = 8)
+        let mut x16 = [0.0f64; 16];
+        x16[0] = 2.05;
+        x16[1] = -1.96;
+        let (z16, k16) = nearest_bw16(x16);
+        assert_eq!(k16, 0);
+        assert_eq!(bw16_shell_index(&z16), 2);
+        assert_eq!(z16[0], 2);
+        assert_eq!(z16[1], -2);
+
+        // Verify Hamming-8 Reed-Muller codeword shell m=2 (8 ones => ||z||^2 = 8)
+        let mut xw = [0.0f64; 16];
+        for i in 0..16 {
+            xw[i] = if RM16_CODEWORDS[1][i] == 1 { 0.98 } else { 0.02 };
+        }
+        let (zw, kw) = nearest_bw16(xw);
+        assert_eq!(kw, 1);
+        assert_eq!(bw16_shell_index(&zw), 2);
+        assert_eq!(zw, [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]);
     }
 
     #[test]

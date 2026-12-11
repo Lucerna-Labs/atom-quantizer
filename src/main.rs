@@ -595,6 +595,27 @@ fn main() {
         }
         return;
     }
+    if args.get(1).map(String::as_str) == Some("bench-atq3") {
+        match cosmos_bench::run_bench_atq3(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("bench-atq3 failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("quant-atq3-shard") {
+        match cosmos_bench::run_quant_atq3_shard(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("quant-atq3-shard failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("verify-atq3") {
+        match cosmos_bench::run_verify_atq3(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("verify-atq3 failed: {error}")),
+        }
+        return;
+    }
     if args.get(1).map(String::as_str) == Some("verify") {
         let json_out = args.len() == 4 && args[3] == "--json";
         if !(args.len() == 3 || json_out) {
