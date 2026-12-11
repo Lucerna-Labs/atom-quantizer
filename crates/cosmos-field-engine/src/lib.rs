@@ -8,10 +8,18 @@
 pub use cosmos_field_principles::{
     apply_anyon_braid, apply_mera_disentangler, apply_rf_airy_dispersion,
     apply_spacetime_exchange, apply_torus_fold, bw16_shell_index, e8_shell_index,
-    helmholtz_relax_bw16, marchenko_pastur_bec_threshold, nearest_bw16, nearest_e8,
-    relative_norm_err_f32, ChaosMode, CosmosState, QuantumBaseMode, ThermalRegime, RM16_CODEWORDS,
-    SLOTS,
+    golay_codeword_from_mog, helmholtz_relax_bw16, helmholtz_relax_leech24, hexacode_tail,
+    leech24_shell_index, marchenko_pastur_bec_threshold, nearest_bw16, nearest_e8,
+    nearest_leech24, relative_norm_err_f32, ChaosMode, CosmosState, QuantumBaseMode,
+    ThermalRegime, MOG_COL_PAT, RM16_CODEWORDS, SLOTS,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChaosPosition {
+    Early,
+    Mid,
+    Late,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompositionOrder {
@@ -74,6 +82,7 @@ pub struct EngineConfig {
     pub base_mode: QuantumBaseMode,
     pub thermal: ThermalRegime,
     pub chaos: ChaosMode,
+    pub chaos_pos: ChaosPosition,
     pub domains: DomainMask,
     pub seed: u64,
 }
@@ -85,6 +94,7 @@ impl EngineConfig {
             base_mode: QuantumBaseMode::QuantumDerived,
             thermal: ThermalRegime::HotColdCycle,
             chaos: ChaosMode::Off,
+            chaos_pos: ChaosPosition::Late,
             domains: DomainMask::ALL,
             seed,
         }
@@ -222,7 +232,16 @@ impl CosmosEngine {
         };
         let blind_b = !eff_domains.perception;
 
+        let mut chaos_applied = false;
         for &stage in schedule {
+            if !chaos_applied && self.cfg.chaos_pos == ChaosPosition::Early && matches!(stage, Stage::Info | Stage::BioVein) {
+                self.state.apply_chaos(self.cfg.chaos, self.cfg.base_mode);
+                chaos_applied = true;
+            }
+            if !chaos_applied && self.cfg.chaos_pos == ChaosPosition::Mid && matches!(stage, Stage::Thermo) {
+                self.state.apply_chaos(self.cfg.chaos, self.cfg.base_mode);
+                chaos_applied = true;
+            }
             match stage {
                 Stage::Perception => self.state.apply_perception(view_a, view_b, blind_b),
                 Stage::QitTop => self.state.apply_qit_top(self.cfg.base_mode),
@@ -266,7 +285,12 @@ impl CosmosEngine {
                         self.state.apply_thermo(self.cfg.thermal, self.cfg.base_mode);
                     }
                 }
-                Stage::Chaos => self.state.apply_chaos(self.cfg.chaos, self.cfg.base_mode),
+                Stage::Chaos => {
+                    if !chaos_applied {
+                        self.state.apply_chaos(self.cfg.chaos, self.cfg.base_mode);
+                        chaos_applied = true;
+                    }
+                }
                 Stage::QitBottom => {
                     self.state
                         .apply_qit_bottom(self.cfg.base_mode, eff_domains.petz_heal);

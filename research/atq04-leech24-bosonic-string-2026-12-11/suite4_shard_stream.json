@@ -1,0 +1,45 @@
+{
+  "quant": {
+    "chunks_written": 6647,
+    "compression_vs_fp8": 4.0185843858755215,
+    "effective_bpw": 2.044543625129969,
+    "elapsed_sec": 644.246994548,
+    "escapes": 0,
+    "max_chem_err": 0.0,
+    "max_herm_err": 0.0,
+    "max_kraus_err": 3.141784864672645e-15,
+    "max_metab_err": 1.9539925233402755e-14,
+    "max_simplex_err": 1.0658141036401504e-14,
+    "max_trace_err": 2.220446049250313e-16,
+    "max_unitary_err": 1.6326256827654958e-7,
+    "mib_per_sec": 7.940797238073401,
+    "min_eig_seen": 0.12407208477788118,
+    "out_bytes": 1334883389,
+    "peak_rss_mib": 41.375,
+    "shard_name": "model-00031-of-00062.safetensors",
+    "source_bytes": 5364341544,
+    "tensors_2d": 618,
+    "tensors_raw": 13,
+    "total_params": 5223203350
+  },
+  "skipped": false,
+  "streaming_gemv": {
+    "batch_tokens": 32,
+    "cos_vs_dense_decode": 1.0,
+    "elapsed_ms": 1377.3171980000002,
+    "format": "ATQ4_STREAMING_GEMV",
+    "max_abs_err_vs_dense_decode": 0.0,
+    "peak_rss_mib": 15.87109375,
+    "threads": 24,
+    "tokens_per_sec_expert": 23.2335732440335
+  },
+  "verify": {
+    "chunks_verified": 6647,
+    "file_bytes": 1334883389,
+    "format": "ATQ4",
+    "peak_rss_mib": 21.5859375,
+    "tensors_2d": 618,
+    "tensors_raw": 13,
+    "total_params": 5223203350
+  }
+}

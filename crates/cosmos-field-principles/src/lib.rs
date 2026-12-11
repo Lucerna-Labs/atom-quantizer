@@ -4,10 +4,15 @@
 
 #![no_std]
 
+pub mod leech24;
 pub mod living_domains;
 pub mod math;
 pub mod space_fold;
 
+pub use leech24::{
+    golay_codeword_from_mog, helmholtz_relax_leech24, hexacode_tail, leech24_shell_index,
+    nearest_leech24, MOG_COL_PAT,
+};
 pub use living_domains::{ChaosMode, CosmosState, QuantumBaseMode, ThermalRegime, CLONES, METAB_TOTAL};
 pub use space_fold::{
     apply_anyon_braid, apply_mera_disentangler, apply_rf_airy_dispersion,
@@ -54,6 +59,50 @@ mod tests {
         assert_eq!(kw, 1);
         assert_eq!(bw16_shell_index(&zw), 2);
         assert_eq!(zw, [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]);
+
+        // Verify 24D Bosonic String Theory Leech Lattice Lambda_24 exact MOG ML decoder:
+        // 1) All 4,096 Golay codewords have exact Hamming counts (1, 759, 2576, 759, 1)
+        let mut h0 = 0usize;
+        let mut h8 = 0usize;
+        let mut h12 = 0usize;
+        let mut h16 = 0usize;
+        let mut h24 = 0usize;
+        for idx in 0..4096u16 {
+            let cw = golay_codeword_from_mog(idx);
+            let s: usize = cw.iter().map(|&b| b as usize).sum();
+            match s {
+                0 => h0 += 1,
+                8 => h8 += 1,
+                12 => h12 += 1,
+                16 => h16 += 1,
+                24 => h24 += 1,
+                _ => panic!("invalid Golay Hamming count {s}"),
+            }
+        }
+        assert_eq!((h0, h8, h12, h16, h24), (1, 759, 2576, 759, 1));
+
+        // 2) Known minimum-shell m=2 (||z||^2 = 32) odd vector (-3, 1, 1, ..., 1)
+        let mut x_odd = [1.02f64; 24];
+        x_odd[0] = -2.95;
+        let (z_odd, half_odd, mog_odd) = nearest_leech24(x_odd);
+        assert_eq!(half_odd, 1);
+        assert_eq!(mog_odd, 0);
+        assert_eq!(leech24_shell_index(&z_odd), 2);
+        assert_eq!(z_odd[0], -3);
+        for &zi in &z_odd[1..] {
+            assert_eq!(zi, 1);
+        }
+
+        // 3) Known minimum-shell m=2 (||z||^2 = 32) even vector (4, -4, 0..0)
+        let mut x_ev = [0.01f64; 24];
+        x_ev[0] = 3.92;
+        x_ev[1] = -4.08;
+        let (z_ev, half_ev, mog_ev) = nearest_leech24(x_ev);
+        assert_eq!(half_ev, 0);
+        assert_eq!(mog_ev, 0);
+        assert_eq!(leech24_shell_index(&z_ev), 2);
+        assert_eq!(z_ev[0], 4);
+        assert_eq!(z_ev[1], -4);
     }
 
     #[test]

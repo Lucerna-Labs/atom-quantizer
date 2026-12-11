@@ -515,6 +515,7 @@ impl CosmosCodecConfig {
                 base_mode: QuantumBaseMode::NoBase,
                 thermal: ThermalRegime::Nominal,
                 chaos: ChaosMode::Off,
+                chaos_pos: cosmos_field_engine::ChaosPosition::Late,
                 domains: DomainMask {
                     perception: false,
                     info: false,
