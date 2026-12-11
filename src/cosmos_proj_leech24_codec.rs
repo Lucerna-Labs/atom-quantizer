@@ -2271,6 +2271,255 @@ pub fn stream_atq5_gemv_batch(
     Ok(ys)
 }
 
+#[inline]
+fn f32_to_bf16_bits(v: f32) -> u16 {
+    let bits = v.to_bits();
+    let lsb = (bits >> 16) & 1;
+    let rounded = bits.wrapping_add(0x7fff + lsb);
+    (rounded >> 16) as u16
+}
+
+/// Fast multi-threaded `.atq5` tensor/layer extractor writing compact `ATQX` binary streams.
+/// Decodes all matching `tag=2` ATQ5 chunks in parallel across `threads` CPU workers directly
+/// into `BF16`, while copying `tag=3` lossless raw frames verbatim.
+pub fn export_atq5_prefix(
+    shard_paths: &[&Path],
+    prefix: &str,
+    exclude_sub: Option<&str>,
+    only_experts: Option<&std::collections::HashSet<usize>>,
+    out_path: &Path,
+    threads: usize,
+) -> Result<(usize, u64), String> {
+    enum RawOrQuant {
+        Raw {
+            name: String,
+            dtype: String,
+            shape: Vec<usize>,
+            bytes: Vec<u8>,
+        },
+        Quant {
+            name: String,
+            rows: usize,
+            cols: usize,
+            chunk_payloads: Vec<Vec<u8>>,
+        },
+    }
+
+    let name_matches = |name: &str| -> bool {
+        if !prefix.is_empty() && !name.starts_with(prefix) {
+            return false;
+        }
+        if let Some(ex) = exclude_sub {
+            if !ex.is_empty() && name.contains(ex) {
+                return false;
+            }
+        }
+        if let Some(allowed) = only_experts {
+            if let Some(pos) = name.find(".experts.") {
+                let rest = &name[pos + 9..];
+                if let Some(dot) = rest.find('.') {
+                    if let Ok(eid) = rest[..dot].parse::<usize>() {
+                        if !allowed.contains(&eid) {
+                            return false;
+                        }
+                    }
+                }
+            } else {
+                // When --only-experts is passed, export ONLY those routed expert tensors.
+                return false;
+            }
+        }
+        true
+    };
+
+    let mut items: Vec<RawOrQuant> = Vec::new();
+    for sp in shard_paths {
+        let f = File::open(sp).map_err(|e| format!("open {}: {e}", sp.display()))?;
+        let mut r = BufReader::with_capacity(2 << 20, f);
+        let mut hdr = [0u8; 16];
+        r.read_exact(&mut hdr).map_err(|e| e.to_string())?;
+        if &hdr[..4] != ATQ5_MAGIC {
+            return Err(format!("bad ATQ5 magic in {}", sp.display()));
+        }
+
+        let mut cur_quant: Option<usize> = None;
+        loop {
+            let mut lb = [0u8; 8];
+            if let Err(e) = r.read_exact(&mut lb) {
+                if e.kind() == std::io::ErrorKind::UnexpectedEof {
+                    break;
+                }
+                return Err(e.to_string());
+            }
+            let len = u64::from_le_bytes(lb) as usize;
+            let mut tag_b = [0u8; 1];
+            r.read_exact(&mut tag_b).map_err(|e| e.to_string())?;
+            let tag = tag_b[0];
+            if tag == 0xFF {
+                break;
+            }
+            if tag == 2 && cur_quant.is_none() {
+                r.seek(SeekFrom::Current((len - 1 + 8) as i64))
+                    .map_err(|e| e.to_string())?;
+                continue;
+            }
+            let mut payload = vec![0u8; len - 1];
+            r.read_exact(&mut payload).map_err(|e| e.to_string())?;
+            let mut crc_b = [0u8; 8];
+            r.read_exact(&mut crc_b).map_err(|e| e.to_string())?;
+
+            match tag {
+                1 => {
+                    let nlen = u32::from_le_bytes(payload[0..4].try_into().unwrap()) as usize;
+                    let name = String::from_utf8_lossy(&payload[4..4 + nlen]).into_owned();
+                    let off = 4 + nlen;
+                    let rows = u64::from_le_bytes(payload[off..off + 8].try_into().unwrap()) as usize;
+                    let cols = u64::from_le_bytes(payload[off + 8..off + 16].try_into().unwrap()) as usize;
+                    if name_matches(&name) {
+                        items.push(RawOrQuant::Quant {
+                            name,
+                            rows,
+                            cols,
+                            chunk_payloads: Vec::new(),
+                        });
+                        cur_quant = Some(items.len() - 1);
+                    } else {
+                        cur_quant = None;
+                    }
+                }
+                2 => {
+                    if let Some(idx) = cur_quant {
+                        if let RawOrQuant::Quant { chunk_payloads, .. } = &mut items[idx] {
+                            chunk_payloads.push(payload);
+                        }
+                    }
+                }
+                3 => {
+                    cur_quant = None;
+                    let mut p = 0usize;
+                    let nlen = u32::from_le_bytes(payload[p..p + 4].try_into().unwrap()) as usize;
+                    p += 4;
+                    let name = String::from_utf8_lossy(&payload[p..p + nlen]).into_owned();
+                    p += nlen;
+                    if !name_matches(&name) {
+                        continue;
+                    }
+                    let dlen = u32::from_le_bytes(payload[p..p + 4].try_into().unwrap()) as usize;
+                    p += 4;
+                    let dtype = String::from_utf8_lossy(&payload[p..p + dlen]).into_owned();
+                    p += dlen;
+                    let nd = u32::from_le_bytes(payload[p..p + 4].try_into().unwrap()) as usize;
+                    p += 4;
+                    let mut shape = Vec::with_capacity(nd);
+                    for _ in 0..nd {
+                        shape.push(u64::from_le_bytes(payload[p..p + 8].try_into().unwrap()) as usize);
+                        p += 8;
+                    }
+                    let bytes = payload[p..].to_vec();
+                    items.push(RawOrQuant::Raw { name, dtype, shape, bytes });
+                }
+                _ => {
+                    cur_quant = None;
+                }
+            }
+        }
+    }
+
+    // Parallel decode all quantized tensors across `nw` CPU threads!
+    let nw = threads.clamp(1, 24);
+    let mut decoded_all: Vec<(String, String, Vec<usize>, Vec<u8>)> = Vec::with_capacity(items.len());
+    let mut quant_jobs: Vec<(usize, String, usize, usize, Vec<Vec<u8>>)> = Vec::new();
+    for (idx, it) in items.into_iter().enumerate() {
+        match it {
+            RawOrQuant::Raw { name, dtype, shape, bytes } => {
+                decoded_all.push((name, dtype, shape, bytes));
+            }
+            RawOrQuant::Quant { name, rows, cols, chunk_payloads } => {
+                quant_jobs.push((idx, name, rows, cols, chunk_payloads));
+            }
+        }
+    }
+
+    if !quant_jobs.is_empty() {
+        let n_jobs = quant_jobs.len();
+        let workers = nw.min(n_jobs);
+        let jobs_ref = &quant_jobs;
+        let mut results: Vec<Result<(String, String, Vec<usize>, Vec<u8>), String>> = Vec::with_capacity(n_jobs);
+        std::thread::scope(|s| {
+            let mut handles = Vec::with_capacity(workers);
+            for wid in 0..workers {
+                handles.push(s.spawn(move || -> Vec<Result<(String, String, Vec<usize>, Vec<u8>), String>> {
+                    let mut local = Vec::new();
+                    let mut j = wid;
+                    while j < n_jobs {
+                        let (_, ref name, rows, cols, ref payloads) = jobs_ref[j];
+                        let mut bf16_bytes = vec![0u8; rows * cols * 2];
+                        let mut err_opt: Option<String> = None;
+                        for pl in payloads {
+                            match Atq5Chunk::deserialize_payload(pl).and_then(|ch| {
+                                let sr = ch.start_row;
+                                let cr = ch.rows;
+                                let c = ch.cols;
+                                let dec = ch.decode_dense()?;
+                                Ok((sr, cr, c, dec))
+                            }) {
+                                Ok((sr, cr, c, dec)) => {
+                                    let dst_off = sr * c * 2;
+                                    for k in 0..(cr * c) {
+                                        let b = f32_to_bf16_bits(dec[k]).to_le_bytes();
+                                        bf16_bytes[dst_off + 2 * k] = b[0];
+                                        bf16_bytes[dst_off + 2 * k + 1] = b[1];
+                                    }
+                                }
+                                Err(e) => {
+                                    err_opt = Some(e);
+                                    break;
+                                }
+                            }
+                        }
+                        if let Some(e) = err_opt {
+                            local.push(Err(e));
+                        } else {
+                            local.push(Ok((name.clone(), "BF16".to_string(), vec![rows, cols], bf16_bytes)));
+                        }
+                        j += workers;
+                    }
+                    local
+                }));
+            }
+            for h in handles {
+                results.extend(h.join().unwrap());
+            }
+        });
+        for r in results {
+            decoded_all.push(r?);
+        }
+    }
+
+    let out_f = File::create(out_path).map_err(|e| format!("create {}: {e}", out_path.display()))?;
+    let mut w = BufWriter::with_capacity(4 << 20, out_f);
+    w.write_all(b"ATQX").map_err(|e| e.to_string())?;
+    w.write_all(&(decoded_all.len() as u32).to_le_bytes()).map_err(|e| e.to_string())?;
+    let mut total_bytes = 8u64;
+    for (name, dtype, shape, bytes) in &decoded_all {
+        let nb = name.as_bytes();
+        let db = dtype.as_bytes();
+        w.write_all(&(nb.len() as u32).to_le_bytes()).map_err(|e| e.to_string())?;
+        w.write_all(nb).map_err(|e| e.to_string())?;
+        w.write_all(&(db.len() as u32).to_le_bytes()).map_err(|e| e.to_string())?;
+        w.write_all(db).map_err(|e| e.to_string())?;
+        w.write_all(&(shape.len() as u32).to_le_bytes()).map_err(|e| e.to_string())?;
+        for &d in shape {
+            w.write_all(&(d as u64).to_le_bytes()).map_err(|e| e.to_string())?;
+        }
+        w.write_all(&(bytes.len() as u64).to_le_bytes()).map_err(|e| e.to_string())?;
+        w.write_all(bytes).map_err(|e| e.to_string())?;
+        total_bytes += (4 + nb.len() + 4 + db.len() + 4 + shape.len() * 8 + 8 + bytes.len()) as u64;
+    }
+    w.flush().map_err(|e| e.to_string())?;
+    Ok((decoded_all.len(), total_bytes))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

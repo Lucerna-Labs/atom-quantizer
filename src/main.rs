@@ -653,6 +653,43 @@ fn main() {
         }
         return;
     }
+    if args.get(1).map(String::as_str) == Some("export-atq5-prefix") {
+        if args.len() < 5 {
+            eprintln!("usage: atom-quantizer export-atq5-prefix <shard1,shard2,...> <prefix> <out.atqx> [--exclude <sub>] [--threads N]");
+            std::process::exit(2);
+        }
+        let shard_strs: Vec<&str> = args[2].split(',').filter(|s| !s.is_empty()).collect();
+        let shard_paths: Vec<&std::path::Path> = shard_strs.iter().map(|s| std::path::Path::new(s)).collect();
+        let prefix = &args[3];
+        let out_path = std::path::Path::new(&args[4]);
+        let mut exclude_sub: Option<&str> = None;
+        let mut only_experts: Option<std::collections::HashSet<usize>> = None;
+        let mut threads = 24usize;
+        let mut i = 5usize;
+        while i < args.len() {
+            if args[i] == "--exclude" && i + 1 < args.len() {
+                exclude_sub = Some(args[i + 1].as_str());
+                i += 2;
+            } else if args[i] == "--only-experts" && i + 1 < args.len() {
+                let set: std::collections::HashSet<usize> = args[i + 1]
+                    .split(',')
+                    .filter_map(|s| s.trim().parse::<usize>().ok())
+                    .collect();
+                only_experts = Some(set);
+                i += 2;
+            } else if args[i] == "--threads" && i + 1 < args.len() {
+                threads = args[i + 1].parse().unwrap_or(24);
+                i += 2;
+            } else {
+                i += 1;
+            }
+        }
+        match atom_quantizer::cosmos_proj_leech24_codec::export_atq5_prefix(&shard_paths, prefix, exclude_sub, only_experts.as_ref(), out_path, threads) {
+            Ok((nt, nb)) => println!("{{\"tensors\":{nt},\"bytes\":{nb}}}"),
+            Err(error) => fail(&format!("export-atq5-prefix failed: {error}")),
+        }
+        return;
+    }
     if args.get(1).map(String::as_str) == Some("verify") {
         let json_out = args.len() == 4 && args[3] == "--json";
         if !(args.len() == 3 || json_out) {
