@@ -1,0 +1,4 @@
+arm,category,wire_bytes,total_params,bpw,mat_cos,lin_out_cos,lin_out_nmse,swiglu_cos,swiglu_nmse,quant_sec,escapes,max_trace_err,max_herm_err,min_eig_seen,max_kraus_err,max_unitary_err,max_chem_err,max_metab_err,max_simplex_err
+Atq4_OrderA_250,prior_250,31352454,100663296,2.491669,0.981959,0.981935,0.035821,0.947185,0.103065,12.2503,0,2.220e-16,0.000e0,0.000e0,3.069e-15,1.308e-7,0.000e0,0.000e0,7.105e-15
+Atq5_OrderA_250,proj_250,31839506,100663296,2.530377,0.964830,0.991679,0.016581,0.968434,0.062242,47.4165,1,2.220e-16,0.000e0,0.000e0,2.329e-15,7.685e-8,0.000e0,1.243e-14,7.105e-15
+Atq5_OrderA_300,proj_300,35674318,100663296,2.835140,0.978317,0.993059,0.013842,0.977369,0.044841,47.6028,2,2.220e-16,0.000e0,0.000e0,2.486e-15,7.909e-8,0.000e0,1.954e-14,7.105e-15

@@ -1,0 +1,21 @@
+{
+  "skipped": false,
+  "streaming_gemv": {
+    "batch_tokens": 64,
+    "cos_vs_dense_decode": 0.9999999999999998,
+    "elapsed_ms": 1612.348067,
+    "format": "ATQ5_STREAMING_GEMV",
+    "max_abs_err_vs_dense_decode": 0.0,
+    "peak_rss_mib": 20.7421875,
+    "threads": 24,
+    "tokens_per_sec_expert": 39.6936624975034
+  },
+  "verify": {
+    "chunks_verified": 32,
+    "file_bytes": 6610766,
+    "format": "ATQ5",
+    "peak_rss_mib": 21.45703125,
+    "tensors_2d": 3,
+    "total_params": 25165824
+  }
+}

@@ -7,6 +7,7 @@
 pub mod leech24;
 pub mod living_domains;
 pub mod math;
+pub mod projective;
 pub mod space_fold;
 
 pub use leech24::{
@@ -14,6 +15,11 @@ pub use leech24::{
     nearest_leech24, MOG_COL_PAT,
 };
 pub use living_domains::{ChaosMode, CosmosState, QuantumBaseMode, ThermalRegime, CLONES, METAB_TOTAL};
+pub use projective::{
+    apply_oblique_residual_row, conformal_riemannian_waterfill, invert_upper_triangular,
+    reverse_cholesky_upper, riemannian_spectral_flatness, rmt_shrink_metric_toward_diag,
+    schur_block_projector, schur_conditional_importance,
+};
 pub use space_fold::{
     apply_anyon_braid, apply_mera_disentangler, apply_rf_airy_dispersion,
     apply_spacetime_exchange, apply_torus_fold, bw16_shell_index, e8_shell_index,
@@ -171,5 +177,113 @@ mod tests {
         assert!(st.max_simplex_err < 1e-12);
         assert!(st.min_eig_seen >= -1e-10);
         assert!(fabs(st.conformal_metric.iter().sum::<f64>() - (SLOTS as f64)) < 1e-12);
+    }
+
+    #[test]
+    fn projective_reverse_cholesky_schur_and_waterfill_are_exact() {
+        const N: usize = 48;
+        let mut h = [0.0f64; N * N];
+        // Build a strongly anisotropic correlated SPD metric `H = A * A^T + 0.05 * I`
+        let mut a = [0.0f64; N * N];
+        let mut seed = 0x1234_5678_9ABC_DEF1u64;
+        for i in 0..N {
+            let decay = if i < 12 { 3.0 } else { 0.4 };
+            for j in 0..N {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                let u = ((seed >> 11) as f64) / ((1u64 << 53) as f64) - 0.5;
+                a[i * N + j] = u * decay;
+            }
+        }
+        for i in 0..N {
+            for j in 0..N {
+                let mut s = 0.0;
+                for k in 0..N {
+                    s += a[i * N + k] * a[j * N + k];
+                }
+                if i == j {
+                    s += 0.05;
+                }
+                h[i * N + j] = s;
+            }
+        }
+
+        let mut uh = [0.0f64; N * N];
+        let mut u = [0.0f64; N * N];
+        reverse_cholesky_upper(&h, N, 0.02, &mut uh).unwrap();
+        invert_upper_triangular(&uh, N, &mut u).unwrap();
+
+        let mut diag_sum = 0.0;
+        for i in 0..N {
+            diag_sum += h[i * N + i];
+        }
+        let damp = 0.02 * (diag_sum / (N as f64));
+
+        // 1) Verify `U_H * U_H^T == H_d` to <= 1e-12
+        let mut max_err_uh = 0.0f64;
+        for i in 0..N {
+            for j in 0..N {
+                let mut s = 0.0;
+                for k in 0..N {
+                    s += uh[i * N + k] * uh[j * N + k];
+                }
+                let tgt = h[i * N + j] + if i == j { damp } else { 0.0 };
+                let e = fabs(s - tgt);
+                if e > max_err_uh {
+                    max_err_uh = e;
+                }
+            }
+        }
+        assert!(max_err_uh < 1e-12, "max_err_uh={max_err_uh}");
+
+        // 2) Verify `U_H * U == I` and exact Schur-complement nullspace equation:
+        //    For block `0..24`, `K_b = U_{H,00} * U_{0,1}` must satisfy `K_b * H_{d,11} + H_{d,01} == 0`!
+        let mut k_mat = [0.0f64; 24 * 24];
+        schur_block_projector(&uh, &u, N, 0, 24, &mut k_mat);
+        let mut max_schur_err = 0.0f64;
+        for i in 0..24 {
+            for j in 0..24 {
+                let mut acc = h[i * N + (24 + j)];
+                for m in 0..24 {
+                    let h11 = h[(24 + m) * N + (24 + j)] + if m == j { damp } else { 0.0 };
+                    acc += k_mat[i * 24 + m] * h11;
+                }
+                let e = fabs(acc);
+                if e > max_schur_err {
+                    max_schur_err = e;
+                }
+            }
+        }
+        assert!(max_schur_err < 1e-12, "max_schur_err={max_schur_err}");
+
+        // 3) Verify conformal Riemannian water-filling conserves exact geometric mean (`mean(ln(s)) == 0`)
+        let mut imp = [0.0f64; N];
+        let mut scales = [0.0f64; N];
+        schur_conditional_importance(&uh, N, &mut imp);
+        conformal_riemannian_waterfill(&imp, 0.5, 0.5, 2.0, &mut scales);
+        let mut sum_ln = 0.0;
+        for &s in &scales {
+            sum_ln += crate::math::ln_f64(s);
+        }
+        assert!(fabs(sum_ln / (N as f64)) < 1e-11);
+
+        // 4) Verify RMT Empirical-Bayes Wiener metric shrinkage:
+        //    - Pure finite-sample noise (off-diag ~ 1/sqrt(n_samples)) shrinks to diagonal (`tau -> 1.0`)
+        //    - Strong low-rank correlation (`h` above) preserves off-diagonal structure (`tau < 0.1`)
+        let mut h_shrunk = [0.0f64; N * N];
+        let tau_sig = rmt_shrink_metric_toward_diag(&h, N, 10000, &mut h_shrunk);
+        assert!(tau_sig < 0.05, "expected small tau on structured metric, got {tau_sig}");
+        let mut h_noise = [0.0f64; N * N];
+        for i in 0..N {
+            h_noise[i * N + i] = 1.0;
+            for j in (i + 1)..N {
+                let sgn = if ((i * 13 + j * 7) & 1) == 0 { 1.0 } else { -1.0 };
+                let v = sgn * 0.008; // rms < 1/sqrt(10000) = 0.01
+                h_noise[i * N + j] = v;
+                h_noise[j * N + i] = v;
+            }
+        }
+        let tau_noise = rmt_shrink_metric_toward_diag(&h_noise, N, 10000, &mut h_shrunk);
+        assert!(tau_noise > 0.99, "expected full shrinkage on MP noise, got {tau_noise}");
+        assert!(fabs(h_shrunk[1]) < 1e-12);
     }
 }

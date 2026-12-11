@@ -1,0 +1,4 @@
+arm,category,wire_bytes,total_params,bpw,mat_cos,lin_out_cos,lin_out_nmse,swiglu_cos,swiglu_nmse,quant_sec,escapes,max_trace_err,max_herm_err,min_eig_seen,max_kraus_err,max_unitary_err,max_chem_err,max_metab_err,max_simplex_err
+Trad_FWHT_PQ2_S4,traditional,26738688,100663296,2.125000,0.940221,0.939658,0.117102,0.832854,0.306672,2.4018,0,0.000e0,0.000e0,0.000e0,0.000e0,0.000e0,0.000e0,0.000e0,0.000e0
+Atq4_OrderA_200,prior_milestone,25707230,100663296,2.043027,0.966151,0.965840,0.067186,0.903223,0.184417,14.1294,0,2.220e-16,0.000e0,0.000e0,3.069e-15,1.308e-7,0.000e0,0.000e0,7.105e-15
+Atq5_DataFree_Embed_200,principal_datafree,25548398,100663296,2.030404,0.958101,0.970034,0.059091,0.908492,0.174927,47.3829,0,2.220e-16,0.000e0,0.000e0,2.822e-15,7.471e-8,0.000e0,0.000e0,7.105e-15

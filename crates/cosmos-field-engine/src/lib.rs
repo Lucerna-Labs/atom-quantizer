@@ -6,12 +6,15 @@
 #![allow(clippy::needless_range_loop)]
 
 pub use cosmos_field_principles::{
-    apply_anyon_braid, apply_mera_disentangler, apply_rf_airy_dispersion,
-    apply_spacetime_exchange, apply_torus_fold, bw16_shell_index, e8_shell_index,
-    golay_codeword_from_mog, helmholtz_relax_bw16, helmholtz_relax_leech24, hexacode_tail,
+    apply_anyon_braid, apply_mera_disentangler, apply_oblique_residual_row,
+    apply_rf_airy_dispersion, apply_spacetime_exchange, apply_torus_fold, bw16_shell_index,
+    conformal_riemannian_waterfill, e8_shell_index, golay_codeword_from_mog,
+    helmholtz_relax_bw16, helmholtz_relax_leech24, hexacode_tail, invert_upper_triangular,
     leech24_shell_index, marchenko_pastur_bec_threshold, nearest_bw16, nearest_e8,
-    nearest_leech24, relative_norm_err_f32, ChaosMode, CosmosState, QuantumBaseMode,
-    ThermalRegime, MOG_COL_PAT, RM16_CODEWORDS, SLOTS,
+    nearest_leech24, relative_norm_err_f32, reverse_cholesky_upper, riemannian_spectral_flatness,
+    rmt_shrink_metric_toward_diag, schur_block_projector, schur_conditional_importance, ChaosMode,
+    CosmosState, QuantumBaseMode, ThermalRegime,
+    MOG_COL_PAT, RM16_CODEWORDS, SLOTS,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

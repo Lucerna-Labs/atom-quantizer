@@ -1,0 +1,3 @@
+arm,category,wire_bytes,total_params,bpw,mat_cos,lin_out_cos,lin_out_nmse,swiglu_cos,swiglu_nmse,quant_sec,escapes,max_trace_err,max_herm_err,min_eig_seen,max_kraus_err,max_unitary_err,max_chem_err,max_metab_err,max_simplex_err
+Atq4_OrderA_200,prior_milestone,25707230,100663296,2.043027,0.966151,0.966150,0.066589,0.902077,0.186714,11.9544,0,2.220e-16,0.000e0,0.000e0,3.069e-15,1.308e-7,0.000e0,0.000e0,7.105e-15
+Atq5_FlatIsotropic_200,isotropic_control,25726014,100663296,2.044520,0.965722,0.965735,0.067386,0.900523,0.189439,15.7301,0,2.220e-16,0.000e0,0.000e0,3.069e-15,8.441e-8,0.000e0,0.000e0,7.105e-15

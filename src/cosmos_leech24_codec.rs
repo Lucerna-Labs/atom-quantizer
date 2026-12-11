@@ -36,10 +36,15 @@ use crate::safetensors::{
 pub const ATQ4_MAGIC: &[u8; 4] = b"ATQ4";
 pub const ATQ4_VERSION: u32 = 4;
 
-/// Maximum `Lambda_24` shell indexed combinatorially (`||z||^2 = 16*m`, `m=48` -> `||z|| = 27.71`).
+/// Maximum `Lambda_24` shell indexed combinatorially for `ATQ4` (`||z||^2 = 16*m`, `m=48` -> `||z|| = 27.71`).
 pub const LEECH_MAX_SHELL: usize = 48;
 pub const LEECH_ESCAPE_SYM: usize = LEECH_MAX_SHELL + 1; // 49
 pub const LEECH_NUM_SYMS: usize = LEECH_MAX_SHELL + 2; // 50
+
+/// Extended `Lambda_24` shell ceiling for `ATQ5` projective / high-rate (`m=128` -> `||z|| = 45.25`, `83.6 < 128` bits).
+pub const LEECH_EXT_MAX_SHELL: usize = 128;
+pub const LEECH_EXT_ESCAPE_SYM: usize = LEECH_EXT_MAX_SHELL + 1; // 129
+pub const LEECH_EXT_NUM_SYMS: usize = LEECH_EXT_MAX_SHELL + 2; // 130
 
 const RANS_PROB_BITS: u32 = 12;
 const RANS_PROB_SCALE: u64 = 1u64 << RANS_PROB_BITS; // 4096
@@ -50,14 +55,14 @@ const GOLAY_W_CLASSES: [usize; 5] = [0, 8, 12, 16, 24];
 const GOLAY_W_MULT: [u128; 5] = [1, 759, 2576, 759, 1];
 
 /// Precomputed exact `u128` DP tables for bijective `24D` Leech Lattice `Lambda_24` ranking/unranking.
-struct Leech24Tables {
-    /// `dp[res 0..4]` flattened as `[r 0..=24][p 0..2][s 0..=16*MAX_M]`.
+pub(crate) struct Leech24Tables {
+    /// `dp[res 0..4]` flattened as `[r 0..=24][p 0..2][s 0..=16*EXT_MAX_M]`.
     dp: [Vec<u128>; 4],
     stride_s: usize,
     /// Per-shell count for ONE Golay codeword of class `wc in 0..5` in half `h in 0..2`.
-    count_one: [[[u128; LEECH_MAX_SHELL + 1]; 5]; 2],
-    shell_total: [u128; LEECH_MAX_SHELL + 1],
-    log2_total: [f64; LEECH_MAX_SHELL + 1],
+    count_one: [[[u128; LEECH_EXT_MAX_SHELL + 1]; 5]; 2],
+    shell_total: [u128; LEECH_EXT_MAX_SHELL + 1],
+    pub(crate) log2_total: [f64; LEECH_EXT_MAX_SHELL + 1],
     /// Exact O(1) bidirectional mapping between `mog_idx12 in 0..4096` and `(w_class 0..5, ord_in_class)`.
     mog_to_class_ord: [(u8, u16); 4096],
     class_ord_to_mog: [Vec<u16>; 5],
@@ -70,7 +75,7 @@ impl Leech24Tables {
     }
 
     fn build() -> Self {
-        let max_s = 16 * LEECH_MAX_SHELL; // 768
+        let max_s = 16 * LEECH_EXT_MAX_SHELL; // 2048
         let stride_s = max_s + 1;
         let max_z = (max_s as f64).sqrt() as i32 + 1;
 
@@ -103,11 +108,11 @@ impl Leech24Tables {
             }
         }
 
-        let mut count_one = [[[0u128; LEECH_MAX_SHELL + 1]; 5]; 2];
-        let mut shell_total = [0u128; LEECH_MAX_SHELL + 1];
-        let mut log2_total = [0.0f64; LEECH_MAX_SHELL + 1];
+        let mut count_one = [[[0u128; LEECH_EXT_MAX_SHELL + 1]; 5]; 2];
+        let mut shell_total = [0u128; LEECH_EXT_MAX_SHELL + 1];
+        let mut log2_total = [0.0f64; LEECH_EXT_MAX_SHELL + 1];
 
-        for m in 0..=LEECH_MAX_SHELL {
+        for m in 0..=LEECH_EXT_MAX_SHELL {
             let s_tot = 16 * m;
             let mut tot = 0u128;
             for wc in 0..5usize {
@@ -236,9 +241,23 @@ impl Leech24Tables {
 
     /// Maps any `(z, half, mog_idx12)` in `Lambda_24` with `m <= LEECH_MAX_SHELL` to its exact
     /// unique index in `0..N_leech(m)`.
-    fn rank(&self, z: &[i32; 24], half: u8, mog_idx12: u16) -> Option<(usize, u128)> {
+    pub(crate) fn rank(&self, z: &[i32; 24], half: u8, mog_idx12: u16) -> Option<(usize, u128)> {
+        self.rank_with_limit(z, half, mog_idx12, LEECH_MAX_SHELL)
+    }
+
+    pub(crate) fn rank_ext(&self, z: &[i32; 24], half: u8, mog_idx12: u16) -> Option<(usize, u128)> {
+        self.rank_with_limit(z, half, mog_idx12, LEECH_EXT_MAX_SHELL)
+    }
+
+    fn rank_with_limit(
+        &self,
+        z: &[i32; 24],
+        half: u8,
+        mog_idx12: u16,
+        max_shell: usize,
+    ) -> Option<(usize, u128)> {
         let m = leech24_shell_index(z) as usize;
-        if m > LEECH_MAX_SHELL {
+        if m > max_shell {
             return None;
         }
         let h = half as usize;
@@ -312,8 +331,8 @@ impl Leech24Tables {
     }
 
     /// Exact inverse of `rank`: maps `(m, idx)` back to `z in Lambda_24`.
-    fn unrank(&self, m: usize, mut idx: u128) -> Result<[i32; 24], String> {
-        if m > LEECH_MAX_SHELL || idx >= self.shell_total[m] {
+    pub(crate) fn unrank(&self, m: usize, mut idx: u128) -> Result<[i32; 24], String> {
+        if m > LEECH_EXT_MAX_SHELL || idx >= self.shell_total[m] {
             return Err(format!("invalid Leech24 shell {m} idx {idx}"));
         }
         let s_tot = 16 * m;
@@ -387,7 +406,7 @@ impl Leech24Tables {
     }
 }
 
-fn leech24_tables() -> &'static Leech24Tables {
+pub(crate) fn leech24_tables() -> &'static Leech24Tables {
     static TBL: OnceLock<Leech24Tables> = OnceLock::new();
     TBL.get_or_init(Leech24Tables::build)
 }
@@ -607,6 +626,134 @@ pub fn decode_leech24_rans(
     Ok(out)
 }
 
+pub fn encode_leech24_rans_ext(
+    items: &[(u8, u128)],
+) -> ([u16; LEECH_EXT_NUM_SYMS], u64, Vec<u32>) {
+    let tbl = leech24_tables();
+    let mut counts = [0u32; LEECH_EXT_NUM_SYMS];
+    for &(sym, _) in items {
+        counts[(sym as usize).min(LEECH_EXT_ESCAPE_SYM)] += 1;
+    }
+    let total: u64 = counts.iter().map(|&c| c as u64).sum();
+    let mut freqs = [0u16; LEECH_EXT_NUM_SYMS];
+    if total == 0 {
+        freqs[0] = RANS_PROB_SCALE as u16;
+    } else {
+        let mut used = 0u64;
+        let mut max_i = 0usize;
+        let mut max_c = 0u32;
+        for i in 0..LEECH_EXT_NUM_SYMS {
+            if counts[i] > 0 {
+                let f = ((counts[i] as u64 * RANS_PROB_SCALE) / total).max(1);
+                freqs[i] = f as u16;
+                used += f;
+                if counts[i] > max_c {
+                    max_c = counts[i];
+                    max_i = i;
+                }
+            }
+        }
+        while used < RANS_PROB_SCALE {
+            freqs[max_i] += 1;
+            used += 1;
+        }
+        while used > RANS_PROB_SCALE {
+            let mut best_i = max_i;
+            let mut best_f = 0u16;
+            for i in 0..LEECH_EXT_NUM_SYMS {
+                if freqs[i] > 1 && freqs[i] > best_f {
+                    best_f = freqs[i];
+                    best_i = i;
+                }
+            }
+            freqs[best_i] -= 1;
+            used -= 1;
+        }
+    }
+    let mut cdf = [0u16; LEECH_EXT_NUM_SYMS + 1];
+    for i in 0..LEECH_EXT_NUM_SYMS {
+        cdf[i + 1] = cdf[i] + freqs[i];
+    }
+    let mut x = RANS_L;
+    let mut words = Vec::with_capacity(items.len() * 2 + 16);
+    for &(sym, idx) in items.iter().rev() {
+        let s = sym as usize;
+        if s <= LEECH_EXT_MAX_SHELL {
+            let base = tbl.shell_total[s];
+            if base > 1 {
+                rans_put_u128(&mut x, &mut words, idx, base);
+            }
+        }
+        rans_put_sym(&mut x, &mut words, freqs[s] as u64, cdf[s] as u64);
+    }
+    (freqs, x, words)
+}
+
+pub fn decode_leech24_rans_ext(
+    freqs: &[u16; LEECH_EXT_NUM_SYMS],
+    final_state: u64,
+    words: &[u32],
+    count: usize,
+) -> Result<Vec<(u8, u128)>, String> {
+    let tbl = leech24_tables();
+    let mut cdf = [0u16; LEECH_EXT_NUM_SYMS + 1];
+    for i in 0..LEECH_EXT_NUM_SYMS {
+        cdf[i + 1] = cdf[i]
+            .checked_add(freqs[i])
+            .ok_or("Leech24 ext rANS freq overflow")?;
+    }
+    if cdf[LEECH_EXT_NUM_SYMS] as u64 != RANS_PROB_SCALE {
+        return Err("invalid Leech24 ext rANS freq table sum".into());
+    }
+    let mut x = final_state;
+    let mut pos = words.len();
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        let slot = (x & (RANS_PROB_SCALE - 1)) as u16;
+        let mut lo = 0usize;
+        let mut hi = LEECH_EXT_NUM_SYMS;
+        while lo + 1 < hi {
+            let mid = (lo + hi) >> 1;
+            if cdf[mid] <= slot {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let s = lo;
+        let f = freqs[s] as u64;
+        let start = cdf[s] as u64;
+        if f == 0 {
+            return Err("Leech24 ext rANS zero-freq symbol".into());
+        }
+        x = f * (x >> RANS_PROB_BITS) + ((slot as u64) - start);
+        if x < RANS_L {
+            if pos == 0 {
+                return Err("Leech24 ext rANS underflow".into());
+            }
+            pos -= 1;
+            x = (x << 32) | (words[pos] as u64);
+        }
+        let idx = if s <= LEECH_EXT_MAX_SHELL {
+            let base = tbl.shell_total[s];
+            if base > 1 {
+                rans_get_u128(&mut x, words, &mut pos, base)?
+            } else {
+                0
+            }
+        } else {
+            0
+        };
+        out.push((s as u8, idx));
+    }
+    if pos != 0 || x != RANS_L {
+        return Err(format!(
+            "Leech24 ext rANS final state mismatch: pos={pos}, x={x:#x}"
+        ));
+    }
+    Ok(out)
+}
+
 // ─────────────────────── Bose-Einstein Condensate (BEC) Encoded in Lambda_24 ───────────────────────
 
 const BEC24_V_DELTA: f64 = 0.29;
@@ -773,7 +920,7 @@ fn jacobi_sym_desc(mut a: Vec<f64>, n: usize) -> (Vec<f64>, Vec<Vec<f64>>) {
     (evals, evecs)
 }
 
-fn extract_bec_modes_24(
+pub(crate) fn extract_bec_modes_24(
     residual: &mut [f32],
     rows: usize,
     cols: usize,
@@ -1390,7 +1537,7 @@ impl Atq4Chunk {
     }
 }
 
-fn apply_2d_col_mera_par(
+pub(crate) fn apply_2d_col_mera_par(
     buf: &mut [f32],
     rows: usize,
     cols: usize,
@@ -1421,7 +1568,7 @@ fn apply_2d_col_mera_par(
     });
 }
 
-fn extract_dual_views(work: &[f32], rows: usize, cols: usize) -> ([f64; SLOTS], [f64; SLOTS]) {
+pub(crate) fn extract_dual_views(work: &[f32], rows: usize, cols: usize) -> ([f64; SLOTS], [f64; SLOTS]) {
     let mut va = [1.0e-9; SLOTS];
     let mut vb = [1.0e-9; SLOTS];
     let cell_w = (cols / SLOTS).max(1);

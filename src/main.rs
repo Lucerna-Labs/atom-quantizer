@@ -21,7 +21,7 @@
 #[cfg(feature = "cuda")]
 use atom_quantizer::cuda_backend;
 use atom_quantizer::encoded::{EncodedTensor, Payload, Transform};
-use atom_quantizer::{a22, allocation, atq, atq_bench, calibration, cosmos_bench};
+use atom_quantizer::{a22, allocation, atq, atq_bench, calibration, cosmos_bench, cosmos_bench_atq5};
 use atom_quantizer::{gguf, metrics, oq, stacks, wq};
 
 use wq::{cosine, encode_with, WqConfig};
@@ -641,6 +641,27 @@ fn main() {
         match cosmos_bench::run_infer_atq4_expert(&args[2..]) {
             Ok(report) => println!("{report}"),
             Err(error) => fail(&format!("infer-atq4-expert failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("bench-atq5") {
+        match cosmos_bench_atq5::run_bench_atq5(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("bench-atq5 failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("verify-atq5") {
+        match cosmos_bench_atq5::run_verify_atq5(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("verify-atq5 failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("infer-atq5-expert") {
+        match cosmos_bench_atq5::run_infer_atq5_expert(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("infer-atq5-expert failed: {error}")),
         }
         return;
     }
