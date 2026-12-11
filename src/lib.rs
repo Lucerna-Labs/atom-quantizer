@@ -6,6 +6,8 @@
 
 pub mod a22;
 pub mod allocation;
+pub mod atq;
+pub mod atq_bench;
 pub mod calibration;
 #[cfg(feature = "cuda")]
 pub mod cuda_backend;
@@ -13,5 +15,6 @@ pub mod encoded;
 pub mod gguf;
 pub mod metrics;
 pub mod oq;
+pub mod safetensors;
 pub mod stacks;
 pub mod wq;

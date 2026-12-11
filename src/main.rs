@@ -21,7 +21,7 @@
 #[cfg(feature = "cuda")]
 use atom_quantizer::cuda_backend;
 use atom_quantizer::encoded::{EncodedTensor, Payload, Transform};
-use atom_quantizer::{a22, allocation, calibration};
+use atom_quantizer::{a22, allocation, atq, atq_bench, calibration};
 use atom_quantizer::{gguf, metrics, oq, stacks, wq};
 
 use wq::{cosine, encode_with, WqConfig};
@@ -560,10 +560,64 @@ fn main() {
         }
         return;
     }
+    if args.get(1).map(String::as_str) == Some("quant-safetensors") {
+        match atq_bench::run_quant_safetensors(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("quant-safetensors failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("bench-atq") {
+        match atq_bench::run_bench_atq(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("bench-atq failed: {error}")),
+        }
+        return;
+    }
     if args.get(1).map(String::as_str) == Some("verify") {
-        if args.len() != 3 {
-            eprintln!("usage: atom-quantizer verify <model.oq>");
+        let json_out = args.len() == 4 && args[3] == "--json";
+        if !(args.len() == 3 || json_out) {
+            eprintln!("usage: atom-quantizer verify <model.oq|model.a22|model.atq> [--json]");
             std::process::exit(2);
+        }
+        let p = std::path::Path::new(&args[2]);
+        let is_atq = match atq::is_atq_file(p) {
+            Ok(value) => value,
+            Err(error) => fail(&error),
+        };
+        if is_atq {
+            match atq::verify_atq_stream(p) {
+                Ok(stats) => {
+                    let peak_rss = atq::read_vm_hwm_mib();
+                    if json_out {
+                        println!(
+                            "{}",
+                            serde_json::json!({
+                                "format": "ATQ1",
+                                "tensors": stats.tensors,
+                                "chunks": stats.chunks,
+                                "archive_bytes": stats.archive_bytes,
+                                "decoded_params": stats.decoded_params,
+                                "decoded_f32_bytes": stats.decoded_f32_bytes,
+                                "raw_f32_tensors": stats.raw_f32_tensors,
+                                "peak_rss_mib": peak_rss,
+                            })
+                        );
+                    } else {
+                        println!(
+                            "verified and streamed-decoded {} ATQ1 tensors ({} chunks, {} raw; {} archive bytes; {} decoded F32 bytes; peak RSS {:.1} MiB)",
+                            stats.tensors,
+                            stats.chunks,
+                            stats.raw_f32_tensors,
+                            stats.archive_bytes,
+                            stats.decoded_f32_bytes,
+                            peak_rss
+                        );
+                    }
+                }
+                Err(error) => fail(&format!("ATQ1 verification failed: {error}")),
+            }
+            return;
         }
         let is_a22 = match a22::is_archive(&args[2]) {
             Ok(value) => value,

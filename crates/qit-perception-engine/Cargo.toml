@@ -1,0 +1,12 @@
+[package]
+name = "qit-perception-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Composition engine for three-stage bipartite density sandwich, dual-view perception, biological immunity, and conserved multi-domain dynamics."
+
+[lib]
+name = "qit_perception_engine"
+path = "src/lib.rs"
+
+[dependencies]
+qit-perception-primitives = { path = "../qit-perception-primitives" }

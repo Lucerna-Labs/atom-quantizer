@@ -18,6 +18,7 @@ cuda = ["dep:cudarc"]
 
 [dependencies]
 basis-engine = { path = "crates/basis-engine" }
+qit-perception-engine = { path = "crates/qit-perception-engine" }
 sha2 = "0.10.9"
 serde_json = "=1.0.149"
 zip = { version = "=6.0.0", default-features = false }
@@ -29,5 +30,12 @@ opt-level = 3
 lto = "thin"
 
 [workspace]
-members = [".", "crates/atom-quantizer-q2", "crates/basis-primitives", "crates/basis-engine"]
+members = [
+    ".",
+    "crates/atom-quantizer-q2",
+    "crates/basis-primitives",
+    "crates/basis-engine",
+    "crates/qit-perception-primitives",
+    "crates/qit-perception-engine",
+]
 resolver = "2"

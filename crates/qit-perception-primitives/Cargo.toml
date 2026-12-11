@@ -1,0 +1,9 @@
+[package]
+name = "qit-perception-primitives"
+version = "0.1.0"
+edition = "2021"
+description = "Intrinsic no_std primitives for bipartite density dynamics, dual-view perception, biological immunity, and multi-domain conserved fields."
+
+[lib]
+name = "qit_perception_primitives"
+path = "src/lib.rs"

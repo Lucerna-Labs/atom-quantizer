@@ -24,6 +24,7 @@ dependencies = [
  "basis-engine",
  "cudarc",
  "flate2",
+ "qit-perception-engine",
  "serde_json",
  "sha2",
  "zip",
@@ -208,6 +209,17 @@ checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
 ]
+
+[[package]]
+name = "qit-perception-engine"
+version = "0.1.0"
+dependencies = [
+ "qit-perception-primitives",
+]
+
+[[package]]
+name = "qit-perception-primitives"
+version = "0.1.0"
 
 [[package]]
 name = "quote"

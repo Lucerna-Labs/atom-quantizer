@@ -1,0 +1,42 @@
+[
+  {
+    "archive_bytes": 87186916,
+    "chunks": 512,
+    "crc_and_decode_verified": true,
+    "decoded_f32_bytes": 1610612736,
+    "decoded_params": 402653184,
+    "file": "glm53_16experts_t1.atq",
+    "sha256": "10d02b10f4d90118c8ccb024271f28f203f6170f140f264869a84c2a7cd38d94",
+    "tensors": 48
+  },
+  {
+    "archive_bytes": 106065380,
+    "chunks": 512,
+    "crc_and_decode_verified": true,
+    "decoded_f32_bytes": 1610612736,
+    "decoded_params": 402653184,
+    "file": "glm53_16experts_t1r2.atq",
+    "sha256": "bfba3b853f8857645763f67756fc27e9f1d2409138f7891f7af9d2eafd054aac",
+    "tensors": 48
+  },
+  {
+    "archive_bytes": 175273444,
+    "chunks": 512,
+    "crc_and_decode_verified": true,
+    "decoded_f32_bytes": 1610612736,
+    "decoded_params": 402653184,
+    "file": "glm53_16experts_t2.atq",
+    "sha256": "e7bcd813b93bdccd5930fa043119b8a698349abc438559649a0529b61f428db4",
+    "tensors": 48
+  },
+  {
+    "archive_bytes": 29820680,
+    "chunks": 128,
+    "crc_and_decode_verified": true,
+    "decoded_f32_bytes": 402653184,
+    "decoded_params": 100663296,
+    "file": "glm53_4experts_qitsmart.atq",
+    "sha256": "2c34c7bfee5ba84e0e55c236fb4614a8b10b952fa14417840d6f96fa1a5013e9",
+    "tensors": 12
+  }
+]

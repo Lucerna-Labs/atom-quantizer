@@ -1,0 +1,32 @@
+{
+  "quant_process": {
+    "archive_bytes": 1131424632,
+    "bpw": 1.732920671373057,
+    "chunk_rows": 256,
+    "fp8_equiv_mib_per_s": 68.66544315736589,
+    "group_size": 128,
+    "mat_2d_tensors": 618,
+    "mode": "t1",
+    "peak_rss_mib": 25.7578125,
+    "raw_other_tensors": 13,
+    "rot_dim": 256,
+    "sha256": "aa409739d29855060b94d7dba572b5b068efbd08cb69f3379d0387c8d39335d1",
+    "thermo_lift": true,
+    "threads": 24,
+    "total_params": 5223203350,
+    "wall_sec": 72.543548184
+  },
+  "raw_shard_bytes": 5364341544,
+  "shard": "model-00031-of-00062.safetensors",
+  "temp_archive_cleaned": true,
+  "verify_process": {
+    "archive_bytes": 1131424632,
+    "chunks": 6660,
+    "decoded_f32_bytes": 20892813400,
+    "decoded_params": 5223203350,
+    "format": "ATQ1",
+    "peak_rss_mib": 20.90234375,
+    "raw_f32_tensors": 13,
+    "tensors": 631
+  }
+}
