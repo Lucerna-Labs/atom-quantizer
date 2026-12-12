@@ -22,7 +22,7 @@
 use atom_quantizer::cuda_backend;
 use atom_quantizer::encoded::{EncodedTensor, Payload, Transform};
 use atom_quantizer::{
-    a22, allocation, atq, atq_bench, calibration, cosmos_atq5_gpu_quant, cosmos_bench,
+    a22, allocation, atq, atq_bench, calibration, cosmos_atq5_gguf, cosmos_atq5_gpu_quant, cosmos_bench,
     cosmos_bench_atq5,
 };
 use atom_quantizer::{gguf, metrics, oq, stacks, wq};
@@ -636,6 +636,13 @@ fn main() {
         match cosmos_atq5_gpu_quant::run_quantize_model_atq5(&args[2..]) {
             Ok(report) => println!("{report}"),
             Err(error) => fail(&format!("quantize-model-atq5 failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("quantize-gguf-atq5") {
+        match cosmos_atq5_gguf::run_quantize_gguf_atq5(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("quantize-gguf-atq5 failed: {error}")),
         }
         return;
     }

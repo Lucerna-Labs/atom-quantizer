@@ -803,7 +803,7 @@ pub fn load_or_build_embed_metric(
 
 // ─────────────────────── Thermal Guard & Tensor Classification ───────────────────────
 
-fn query_gpu_temp_c(gpu_id: i32) -> Option<i32> {
+pub(crate) fn query_gpu_temp_c(gpu_id: i32) -> Option<i32> {
     let out = Command::new("nvidia-smi")
         .args([
             "--query-gpu=temperature.gpu",
@@ -823,7 +823,7 @@ fn query_gpu_temp_c(gpu_id: i32) -> Option<i32> {
         .map(|v| v.round() as i32)
 }
 
-fn thermal_guard(gpu_id: i32) -> Result<(), String> {
+pub(crate) fn thermal_guard(gpu_id: i32) -> Result<(), String> {
     if let Some(t) = query_gpu_temp_c(gpu_id) {
         if t >= 82 {
             return Err(format!(
