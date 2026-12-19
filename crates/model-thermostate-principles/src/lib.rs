@@ -161,9 +161,10 @@ pub struct ThermostateField {
     pub q_phase: [f64; N_SITES],
     pub coherence: [f64; N_SITES],
 
-    // Domain 2: Mechanics & Theory (symplectic oscillators + discrete gauge connection)
+    // Domain 2: Mechanics & Theory (symplectic oscillators + discrete gauge connection + elastic stress)
     pub mech_q: [f64; N_SITES],
     pub mech_p: [f64; N_SITES],
+    pub mech_stress: [f64; N_SITES],
     pub gauge_pot: [f64; N_SITES],
 
     // Domain 3: Real Thermodynamics (internal energy, heat capacity, temp, entropy, Helmholtz, bath)
@@ -193,11 +194,14 @@ pub struct ThermostateField {
     pub cog_salience: [f64; N_SITES],
     pub cog_att: [f64; N_SITES],
 
-    // Rule 5: Dual Chaos states (Logistic recurrence + Chirikov standard map)
+    // Rule 5: Dual Chaos states (Coupled Logistic Map Lattice + Super-Critical Chirikov Standard Map)
     pub chaos_log: [f64; N_SITES],
     pub chaos_ch_p: [f64; N_SITES],
     pub chaos_ch_th: [f64; N_SITES],
     pub chaos_drive: [f64; N_SITES],
+    pub chaos_ag_log_acc: [f64; N_SITES],
+    pub chaos_ag_ch_acc: [f64; N_SITES],
+    pub chaos_steps: u64,
 
     // Exact conservation & integrity diagnostics
     pub max_trace_err: f64,
@@ -208,6 +212,9 @@ pub struct ThermostateField {
     pub max_chem_err: f64,
     pub max_simplex_err: f64,
     pub max_momentum_err: f64,
+    pub max_chaos_mean_err: f64,
+    pub peak_hot_chaos_rms: f64,
+    pub last_chaos_rms: f64,
 }
 
 #[inline]
@@ -326,6 +333,7 @@ impl ThermostateField {
             coherence,
             mech_q,
             mech_p,
+            mech_stress: [0.0; N_SITES],
             gauge_pot,
             u_energy,
             c_v,
@@ -350,6 +358,9 @@ impl ThermostateField {
             chaos_ch_p,
             chaos_ch_th,
             chaos_drive: [0.0; N_SITES],
+            chaos_ag_log_acc: [0.0; N_SITES],
+            chaos_ag_ch_acc: [0.0; N_SITES],
+            chaos_steps: 0,
             max_trace_err: 0.0,
             max_herm_err: 0.0,
             min_eig_seen: 1.0,
@@ -358,6 +369,9 @@ impl ThermostateField {
             max_chem_err: 0.0,
             max_simplex_err: 0.0,
             max_momentum_err: 0.0,
+            max_chaos_mean_err: 0.0,
+            peak_hot_chaos_rms: 0.0,
+            last_chaos_rms: 0.0,
         }
     }
 
@@ -439,7 +453,7 @@ impl ThermostateField {
             // Thermal bath openness driven by local temperature T_i
             let gamma = clamp(0.06 + 0.22 * (1.0 - exp64(-0.65 * self.temp[i])), 0.02, 0.45);
             let p_eq = clamp(1.0 / (1.0 + exp64(-0.8 / (self.temp[i] + 0.20))), 0.25, 0.85);
-            let lam = clamp(0.05 + 0.18 * tanh64(self.kl_surprise[i] + 0.15 * self.temp[i]), 0.02, 0.40);
+            let lam = clamp(0.05 + 0.10 * tanh64(0.5 * self.kl_surprise[i] + 0.20 * self.temp[i]), 0.02, 0.35);
 
             let sg = sqrt64(gamma);
             let s1g = sqrt64(1.0 - gamma);
@@ -480,8 +494,12 @@ impl ThermostateField {
             rho_pd.m[0][1] = rho_pd.m[0][1].scale(damp_off);
             rho_pd.m[1][0] = rho_pd.m[1][0].scale(damp_off);
 
-            // 3) Regularized Petz-like coherence recovery modulated by bound crystal fraction C_i
-            let petz_alpha = clamp(0.10 + 0.28 * self.chem_c[i], 0.05, 0.42);
+            // 3) Regularized Petz-like coherence recovery modulated by bound crystal fraction C_i and live MI
+            let petz_alpha = clamp(
+                0.08 + 0.24 * self.chem_c[i] + 0.14 * tanh64(self.mutual_info[i]),
+                0.05,
+                0.48,
+            );
             let mut rho_next = CMat2 {
                 m: [
                     [
@@ -554,10 +572,11 @@ impl ThermostateField {
             let p_new = clamp(p_half + 0.5 * DT * (f_int[i] + f_rest), -3.0, 3.0);
             self.mech_q[i] = q_new;
             self.mech_p[i] = p_new;
+            self.mech_stress[i] = sqrt64(p_new * p_new + 0.18 * q_new * q_new);
 
             let g_drive = gauge_acc[i] / w_acc[i].max(1.0e-12);
             self.gauge_pot[i] = clamp(
-                0.78 * self.gauge_pot[i] + 0.22 * tanh64(g_drive + 0.35 * q_new + 0.15 * self.chaos_drive[i]),
+                0.78 * self.gauge_pot[i] + 0.22 * tanh64(g_drive + 0.35 * q_new + 0.10 * self.chaos_drive[i]),
                 -1.5,
                 1.5,
             );
@@ -587,9 +606,10 @@ impl ThermostateField {
             let u = edge.u as usize;
             let v = edge.v as usize;
             let coh_bridge = 0.55 + 0.45 * sqrt64((self.coherence[u] * self.coherence[v]).max(0.0));
+            let info_bridge = 0.72 + 0.28 * tanh64(0.5 * (self.mutual_info[u] + self.mutual_info[v]));
             let att_mod = 0.75 + 0.25 * (N_SITES as f64) * 0.5 * (self.cog_att[u] + self.cog_att[v]);
             let g_uv = clamp(
-                DT * edge.conductance_w * sqrt64(self.perm[u] * self.perm[v]) * coh_bridge * clamp(att_mod, 0.5, 1.5),
+                DT * edge.conductance_w * sqrt64(self.perm[u] * self.perm[v]) * coh_bridge * info_bridge * clamp(att_mod, 0.5, 1.5),
                 0.0,
                 0.14,
             );
@@ -614,7 +634,7 @@ impl ThermostateField {
             self.u_energy[i] += du[i];
             let t_now = self.u_energy[i] / self.c_v[i];
             let k_bath = clamp(
-                0.12 * (0.65 + 0.35 * self.perm[i]) * (1.0 + 0.15 * self.chaos_drive[i]),
+                0.12 * (0.65 + 0.35 * self.perm[i]) * (1.0 + 0.08 * self.chaos_drive[i]),
                 0.03,
                 0.28,
             );
@@ -638,11 +658,12 @@ impl ThermostateField {
             self.helmholtz_f[i] = self.u_energy[i] - self.temp[i] * self.entropy_s[i];
             u_sum += self.u_energy[i];
 
-            // Permeability adapts to thermal/informational load and crystallization
+            // Permeability adapts to thermal/informational load, elastic stress, and crystallization
             let target_perm = clamp(
-                0.35 + 0.30 * tanh64(self.kl_surprise[i] + 0.4 * self.cog_salience[i])
-                    + 0.20 * self.coherence[i]
-                    - 0.15 * self.chem_c[i],
+                0.32 + 0.22 * tanh64(self.kl_surprise[i] + 0.35 * self.cog_salience[i])
+                    + 0.18 * self.coherence[i]
+                    + 0.16 * tanh64(self.mech_stress[i])
+                    - 0.14 * self.chem_c[i],
                 0.12,
                 0.95,
             );
@@ -718,9 +739,9 @@ impl ThermostateField {
 
         for i in 0..N_SITES {
             let t = self.temp[i].max(0.04);
-            // Lower temperature favors crystallization (small Ea); higher temperature drives melting (high Ea)
+            // Lower temperature favors crystallization (small Ea); higher temperature & elastic strain drive melting (high Ea)
             let k_f = 0.65 * exp64(-EA_CRYSTAL / (t + 0.25)) * (0.70 + 0.55 * self.coherence[i]);
-            let k_r = 1.85 * exp64(-EA_MELT / (t + 0.10)) * (1.0 + 0.20 * self.kl_surprise[i]);
+            let k_r = 1.85 * exp64(-EA_MELT / (t + 0.10)) * (1.0 + 0.12 * self.kl_surprise[i] + 0.18 * tanh64(self.mech_stress[i]));
 
             let ab = self.chem_a[i] * self.chem_b[i];
             let fwd = k_f * (ab / (KM + ab));
@@ -797,34 +818,139 @@ impl ThermostateField {
         self.max_simplex_err = self.max_simplex_err.max(fabs(chk - 1.0));
     }
 
-    /// Rule 5: Distinct dual chaos mechanisms (Logistic nonlinear recurrence + Chirikov standard map).
+    /// Rule 5: Coupled Logistic Map Lattice (`r = 3.99`) + Super-Critical Chirikov Standard Map (`K = 1.80`),
+    /// with exact spatial zero-mean centering, variance-matched `1/sqrt(2)` orthogonal combination,
+    /// molten thermal damping envelope `(1 - chem_c) * tanh(temp)`, and trajectory-integrated agitation.
     pub fn op_chaos_step(&mut self, mode: ChaosMode) {
         if mode == ChaosMode::Off {
             for i in 0..N_SITES {
                 self.chaos_drive[i] = 0.0;
             }
+            self.last_chaos_rms = 0.0;
             return;
         }
 
-        const R_LOG: f64 = 3.92;
-        const K_CHIRIKOV: f64 = 0.70;
+        const R_LOG: f64 = 3.99;
+        const K_CHIRIKOV: f64 = 1.80;
+        const INV_SQRT2: f64 = 0.707_106_781_186_547_5;
+        const INV_N: f64 = 1.0 / (N_SITES as f64);
 
-        for i in 0..N_SITES {
-            let mut drive = 0.0;
-            if matches!(mode, ChaosMode::LogisticOnly | ChaosMode::Dual) {
-                let x = clamp(self.chaos_log[i], 1.0e-6, 1.0 - 1.0e-6);
-                let x_next = clamp(R_LOG * x * (1.0 - x), 1.0e-6, 1.0 - 1.0e-6);
-                self.chaos_log[i] = x_next;
-                drive += 0.65 * (x_next - 0.5);
+        let has_log = matches!(mode, ChaosMode::LogisticOnly | ChaosMode::Dual);
+        let has_ch = matches!(mode, ChaosMode::ChirikovOnly | ChaosMode::Dual);
+        let is_dual = mode == ChaosMode::Dual;
+
+        // Synchronous neighbor gather along all 383 graph edges (Coupled Map Lattice)
+        let mut nb_log = [0.0f64; N_SITES];
+        let mut nb_ch_sin = [0.0f64; N_SITES];
+        let mut nb_w = [0.0f64; N_SITES];
+        for e in 0..N_EDGES {
+            let edge = self.edges[e];
+            let u = edge.u as usize;
+            let v = edge.v as usize;
+            let w = edge.conductance_w;
+            if has_log {
+                nb_log[u] += w * self.chaos_log[v];
+                nb_log[v] += w * self.chaos_log[u];
             }
-            if matches!(mode, ChaosMode::ChirikovOnly | ChaosMode::Dual) {
-                let p_next = wrap_tau(self.chaos_ch_p[i] + K_CHIRIKOV * sin64(self.chaos_ch_th[i]));
+            if has_ch {
+                nb_ch_sin[u] += w * sin64(self.chaos_ch_th[v]);
+                nb_ch_sin[v] += w * sin64(self.chaos_ch_th[u]);
+            }
+            nb_w[u] += w;
+            nb_w[v] += w;
+        }
+
+        let mut u_log = [0.0f64; N_SITES];
+        let mut u_ch = [0.0f64; N_SITES];
+
+        if has_log {
+            let mut raw = [0.0f64; N_SITES];
+            let mut sum_r = 0.0f64;
+            for i in 0..N_SITES {
+                let mean_nb = nb_log[i] / nb_w[i].max(1.0e-12);
+                let x_cpl = clamp(0.92 * self.chaos_log[i] + 0.08 * mean_nb, 1.0e-6, 1.0 - 1.0e-6);
+                let x_next = clamp(R_LOG * x_cpl * (1.0 - x_cpl), 1.0e-6, 1.0 - 1.0e-6);
+                self.chaos_log[i] = x_next;
+                let r = x_next - 0.5;
+                raw[i] = r;
+                sum_r += r;
+            }
+            let mean_r = sum_r * INV_N;
+            let mut var_r = 0.0f64;
+            for i in 0..N_SITES {
+                let c = raw[i] - mean_r;
+                var_r += c * c;
+            }
+            let rms_r = sqrt64(var_r * INV_N).max(0.10);
+            let mut sum_u = 0.0f64;
+            for i in 0..N_SITES {
+                let u = clamp((raw[i] - mean_r) / rms_r, -2.0, 2.0) * 0.45;
+                u_log[i] = u;
+                sum_u += u;
+            }
+            let mean_u = sum_u * INV_N;
+            let mut chk = 0.0f64;
+            for i in 0..N_SITES {
+                u_log[i] -= mean_u;
+                chk += u_log[i];
+            }
+            self.max_chaos_mean_err = self.max_chaos_mean_err.max(fabs(chk * INV_N));
+        }
+
+        if has_ch {
+            let mut raw = [0.0f64; N_SITES];
+            let mut sum_r = 0.0f64;
+            for i in 0..N_SITES {
+                let mean_nb_s = nb_ch_sin[i] / nb_w[i].max(1.0e-12);
+                let p_next = wrap_tau(
+                    self.chaos_ch_p[i] + K_CHIRIKOV * sin64(self.chaos_ch_th[i]) + 0.06 * mean_nb_s,
+                );
                 let th_next = wrap_tau(self.chaos_ch_th[i] + p_next);
                 self.chaos_ch_p[i] = p_next;
                 self.chaos_ch_th[i] = th_next;
-                drive += 0.35 * sin64(th_next);
+                let r = sin64(th_next);
+                raw[i] = r;
+                sum_r += r;
             }
-            self.chaos_drive[i] = clamp(drive, -0.8, 0.8);
+            let mean_r = sum_r * INV_N;
+            let mut var_r = 0.0f64;
+            for i in 0..N_SITES {
+                let c = raw[i] - mean_r;
+                var_r += c * c;
+            }
+            let rms_r = sqrt64(var_r * INV_N).max(0.10);
+            let mut sum_u = 0.0f64;
+            for i in 0..N_SITES {
+                let u = clamp((raw[i] - mean_r) / rms_r, -2.0, 2.0) * 0.45;
+                u_ch[i] = u;
+                sum_u += u;
+            }
+            let mean_u = sum_u * INV_N;
+            let mut chk = 0.0f64;
+            for i in 0..N_SITES {
+                u_ch[i] -= mean_u;
+                chk += u_ch[i];
+            }
+            self.max_chaos_mean_err = self.max_chaos_mean_err.max(fabs(chk * INV_N));
+        }
+
+        let w_scale = if is_dual { INV_SQRT2 } else { 1.0 };
+        let mut sq_sum = 0.0f64;
+        for i in 0..N_SITES {
+            let molten = clamp((1.0 - self.chem_c[i]) * tanh64(self.temp[i]), 0.0, 1.0);
+            let d_log = if has_log { molten * u_log[i] * w_scale } else { 0.0 };
+            let d_ch = if has_ch { molten * u_ch[i] * w_scale } else { 0.0 };
+            let d_tot = clamp(d_log + d_ch, -0.75, 0.75);
+            self.chaos_drive[i] = d_tot;
+            self.chaos_ag_log_acc[i] += d_log * d_log;
+            self.chaos_ag_ch_acc[i] += d_ch * d_ch;
+            sq_sum += d_tot * d_tot;
+        }
+        self.chaos_steps = self.chaos_steps.wrapping_add(1);
+        let rms_now = sqrt64(sq_sum * INV_N);
+        self.last_chaos_rms = rms_now;
+        if rms_now > self.peak_hot_chaos_rms {
+            self.peak_hot_chaos_rms = rms_now;
         }
     }
 }
@@ -865,5 +991,12 @@ mod tests {
         assert!(st.max_chem_err < 1.0e-13, "chem_err={}", st.max_chem_err);
         assert!(st.max_simplex_err < 1.0e-13, "simplex_err={}", st.max_simplex_err);
         assert!(st.max_momentum_err < 1.0e-12, "momentum_err={}", st.max_momentum_err);
+        assert!(st.max_chaos_mean_err < 1.0e-13, "chaos_mean_err={}", st.max_chaos_mean_err);
+        assert!(
+            st.last_chaos_rms < st.peak_hot_chaos_rms,
+            "chaos did not quench: last={} peak={}",
+            st.last_chaos_rms,
+            st.peak_hot_chaos_rms
+        );
     }
 }

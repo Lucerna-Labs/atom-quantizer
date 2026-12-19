@@ -126,159 +126,159 @@ impl ArmSpec {
             "l2opt" | "L2Opt" => ArmKind::L2Opt,
             "gptq-classic" | "Calib_GPTQ_Classic" => ArmKind::CalibGptqClassic,
             "gptq-smooth05" | "Calib_GPTQ_Smooth05" => ArmKind::CalibGptqSmooth05,
-            "thermo-datafree" | "FullThermo_DataFree" => ArmKind::FullThermoDataFree,
-            "thermo-order-a" | "FullThermo_OrderA" => full(
+            "thermo-datafree" | "FullThermo_DataFree" | "FullThermoV2_DataFree" => ArmKind::FullThermoDataFree,
+            "thermo-order-a" | "FullThermo_OrderA" | "FullThermoV2_OrderA_NoChaos" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "thermo-order-b" | "FullThermo_OrderB" => full(
+            "thermo-order-b" | "FullThermo_OrderB" | "FullThermoV2_OrderB_NoChaos" => full(
                 CompositionOrder::OrderB,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "thermo-order-c" | "FullThermo_OrderC" => full(
+            "thermo-order-c" | "FullThermo_OrderC" | "FullThermoV2_OrderC_NoChaos" => full(
                 CompositionOrder::OrderC,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "rule4-classical" | "Rule4_ClassicalReplace" => full(
+            "rule4-classical" | "Rule4_ClassicalReplace" | "Rule4V2_ClassicalReplace" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::ClassicalReplace,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "rule4-nobase" | "Rule4_NoBase" => full(
+            "rule4-nobase" | "Rule4_NoBase" | "Rule4V2_NoBase" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::NoBase,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "rule4-baseonly" | "Rule4_BaseOnly" => full(
+            "rule4-baseonly" | "Rule4_BaseOnly" | "Rule4V2_BaseOnly" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::BaseOnly,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "rule5-logistic" | "Rule5_SingleLogistic" => full(
+            "rule5-logistic" | "Rule5_SingleLogistic" | "Rule5V2_SingleLogistic_Mid" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::LogisticOnly,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "rule5-chirikov" | "Rule5_SingleChirikov" => full(
+            "rule5-chirikov" | "Rule5_SingleChirikov" | "Rule5V2_SingleChirikov_Mid" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::ChirikovOnly,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "rule5-dual-early" | "Rule5_DualChaos_Early" => full(
+            "rule5-dual-early" | "Rule5_DualChaos_Early" | "Rule5V2_DualChaos_Early" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Dual,
                 ChaosPosition::Early,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "rule5-dual-mid" | "Rule5_DualChaos_Mid" => full(
+            "rule5-dual-mid" | "Rule5_DualChaos_Mid" | "Rule5V2_DualChaos_Mid" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Dual,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "rule5-dual-late" | "Rule5_DualChaos_Late" => full(
+            "rule5-dual-late" | "Rule5_DualChaos_Late" | "Rule5V2_DualChaos_Late" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Dual,
                 ChaosPosition::Late,
                 DomainMask::ALL,
                 true,
-                true,
+                false,
             ),
-            "ablate-no-mechanics" | "Ablate_NoMechanics" => full(
+            "ablate-no-mechanics" | "Ablate_NoMechanics" | "AblateV2_NoMechanics" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask { mechanics: false, ..DomainMask::ALL },
                 true,
-                true,
+                false,
             ),
-            "ablate-no-thermo" | "Ablate_NoThermo" => full(
+            "ablate-no-thermo" | "Ablate_NoThermo" | "AblateV2_NoThermo" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask { thermo: false, ..DomainMask::ALL },
                 true,
-                true,
+                false,
             ),
-            "ablate-no-info" | "Ablate_NoInfo" => full(
+            "ablate-no-info" | "Ablate_NoInfo" | "AblateV2_NoInfo" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask { info: false, ..DomainMask::ALL },
                 true,
-                true,
+                false,
             ),
-            "ablate-no-chemistry" | "Ablate_NoChemistry" => full(
+            "ablate-no-chemistry" | "Ablate_NoChemistry" | "AblateV2_NoChemistry" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask { chemistry: false, ..DomainMask::ALL },
                 true,
-                true,
+                false,
             ),
-            "ablate-no-cognition" | "Ablate_NoCognition" => full(
+            "ablate-no-cognition" | "Ablate_NoCognition" | "AblateV2_NoCognition" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask { cognition: false, ..DomainMask::ALL },
                 true,
-                true,
+                false,
             ),
-            "ablate-no-anneal" | "Ablate_NoAnneal_T0" => full(
+            "ablate-no-anneal" | "Ablate_NoAnneal_T0" | "AblateV2_NoAnneal_T0" => full(
                 CompositionOrder::OrderA,
                 QuantumBaseMode::QuantumDerived,
                 ChaosMode::Off,
                 ChaosPosition::Mid,
                 DomainMask::ALL,
                 false,
-                true,
+                false,
             ),
             "ablate-no-gauge" | "Ablate_NoGaugeCoupling" => full(
                 CompositionOrder::OrderA,
@@ -289,7 +289,16 @@ impl ArmSpec {
                 true,
                 false,
             ),
-            other => return Err(format!("unknown ATQ-07 arm name: {other}")),
+            "legacy-smooth-gauge" => full(
+                CompositionOrder::OrderA,
+                QuantumBaseMode::QuantumDerived,
+                ChaosMode::Off,
+                ChaosPosition::Mid,
+                DomainMask::ALL,
+                true,
+                true,
+            ),
+            other => return Err(format!("unknown ATQ-07/ATQ-08 arm name: {other}")),
         };
         if bits != 2 && bits != 4 {
             return Err(format!("unsupported ATQ-07 bits={bits} (expected 2 or 4)"));
@@ -706,7 +715,10 @@ struct SiteThermoParams {
     cooling_rho: f32,
     schur_cond: f32,
     clip_beta: f32,
-    chaos_mix: f32,
+    chaos_ag_log: f32,
+    chaos_ag_ch: f32,
+    chaos_phase_log: f32,
+    chaos_phase_ch: f32,
     use_anneal: bool,
     use_potts_opt: bool,
     site_id: usize,
@@ -798,9 +810,10 @@ fn quantize_block_gptq_classic(
     (best_s, best_z, q, w_hat)
 }
 
-/// Full-Model Thermostate Hot -> Cold Potts Spin-Glass Annealing inside a `64`-weight block
-/// under exact Schur-reduced Hamiltonian `S_b = L_{bb} L_{bb}^T`, with exact closed-form
-/// `S_b`-weighted `(scale, zero)` saddle-point re-equilibration.
+/// Full-Model Thermostate V2 Hot -> Cold Potts Spin-Glass Annealing inside a `64`-weight block
+/// under exact Schur-reduced Hamiltonian `S_b = L_{bb} L_{bb}^T`, with exact `f64` saddle-point
+/// `(scale, zero)` re-equilibration, zero-Hamiltonian-distortion chaotic micro-tempering during Hot
+/// sweeps, and full converged `T = 0` Cold quenching across a matched 2-cycle budget.
 #[allow(clippy::too_many_arguments)]
 fn quantize_block_thermostate_potts(
     w_eff: &[f32; GROUP_SIZE],
@@ -817,20 +830,27 @@ fn quantize_block_thermostate_potts(
     let qmax_u = (1usize << bits) - 1;
     let qmax = qmax_u as f32;
 
-    // Precompute Sw = S_b * w_eff, b2 = sum(Sw), wSw = dot(w_eff, Sw) ONCE per row-block
+    // Precompute exact f64 Sw = S_b * w_eff, b2 = sum(Sw), wSw = dot(w_eff, Sw), s1_f64, a22_f64
     let mut sw = [0.0f32; GROUP_SIZE];
-    let mut b2 = 0.0f32;
-    let mut w_sw = 0.0f32;
+    let mut sw_f64 = [0.0f64; GROUP_SIZE];
+    let mut s1_f64 = [0.0f64; GROUP_SIZE];
+    let mut b2_f64 = 0.0f64;
+    let mut w_sw_f64 = 0.0f64;
+    let mut a22_f64 = 0.0f64;
     for i in 0..GROUP_SIZE {
-        let mut acc = 0.0f32;
+        let mut acc = 0.0f64;
         let row_s = &s_b[i];
         for j in 0..GROUP_SIZE {
-            acc += row_s[j] * w_eff[j];
+            acc += (row_s[j] as f64) * (w_eff[j] as f64);
         }
-        sw[i] = acc;
-        b2 += acc;
-        w_sw += w_eff[i] * acc;
+        sw_f64[i] = acc;
+        sw[i] = acc as f32;
+        s1_f64[i] = s1[i] as f64;
+        b2_f64 += acc;
+        w_sw_f64 += (w_eff[i] as f64) * acc;
+        a22_f64 += s1_f64[i];
     }
+    let _ = a22;
 
     // Start from clip_beta-modulated Babai/GPTQ initial crystal state
     let mut wmin = f32::INFINITY;
@@ -878,38 +898,38 @@ fn quantize_block_thermostate_potts(
         sq[i] = acc;
     }
 
-    // Exact S_b-weighted 2x2 saddle-point fit for (scale, zero) & exact Hamiltonian energy
-    let fit_scale_zero = |q_arr: &[u8; GROUP_SIZE], sq_arr: &[f32; GROUP_SIZE], cur_s: u16, cur_z: u16| -> (u16, u16, f32) {
-        let mut a11 = 0.0f32;
-        let mut a12 = 0.0f32;
-        let mut b1 = 0.0f32;
+    // Exact f64 S_b-weighted 2x2 saddle-point fit for (scale, zero) & exact f64 Hamiltonian energy
+    let fit_scale_zero = |q_arr: &[u8; GROUP_SIZE], sq_arr: &[f32; GROUP_SIZE], cur_s: u16, cur_z: u16| -> (u16, u16, f64) {
+        let mut a11 = 0.0f64;
+        let mut a12 = 0.0f64;
+        let mut b1 = 0.0f64;
         for j in 0..GROUP_SIZE {
-            let qf = q_arr[j] as f32;
-            a11 += qf * sq_arr[j];
-            a12 += qf * s1[j];
-            b1 += qf * sw[j];
+            let qf = q_arr[j] as f64;
+            a11 += qf * (sq_arr[j] as f64);
+            a12 += qf * s1_f64[j];
+            b1 += qf * sw_f64[j];
         }
-        let det = a11 * a22 - a12 * a12;
-        let (cand_s_u, cand_z_u) = if det > 1.0e-14 * (a11 * a22).max(1.0e-20) {
-            let s_opt = (a22 * b1 - a12 * b2) / det;
-            let z_opt = (a11 * b2 - a12 * b1) / det;
+        let det = a11 * a22_f64 - a12 * a12;
+        let (cand_s_u, cand_z_u) = if det > 1.0e-14 * (a11 * a22_f64).max(1.0e-20) {
+            let s_opt = (a22_f64 * b1 - a12 * b2_f64) / det;
+            let z_opt = (a11 * b2_f64 - a12 * b1) / det;
             if s_opt.is_finite() && z_opt.is_finite() && s_opt > 1.0e-7 && s_opt < 64.0 {
-                (f32_to_f16(s_opt), f32_to_f16(z_opt))
+                (f32_to_f16(s_opt as f32), f32_to_f16(z_opt as f32))
             } else {
                 (cur_s, cur_z)
             }
         } else {
             (cur_s, cur_z)
         };
-        let cs = f16_to_f32(cand_s_u).max(1.0e-7);
-        let cz = f16_to_f32(cand_z_u);
+        let cs = f16_to_f32(cand_s_u).max(1.0e-7) as f64;
+        let cz = f16_to_f32(cand_z_u) as f64;
         let e = 0.5
             * (cs * cs * a11
                 + 2.0 * cs * cz * a12
-                + cz * cz * a22
+                + cz * cz * a22_f64
                 - 2.0 * cs * b1
-                - 2.0 * cz * b2
-                + w_sw);
+                - 2.0 * cz * b2_f64
+                + w_sw_f64);
         (cand_s_u, cand_z_u, e)
     };
 
@@ -927,19 +947,47 @@ fn quantize_block_thermostate_potts(
     let mut rng = params.seed
         ^ ((params.site_id as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15))
         ^ ((block_id as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9))
-        ^ ((row_id as u64).wrapping_mul(0x94d0_49bb_1331_11eb))
-        ^ ((params.chaos_mix.to_bits() as u64) << 17);
+        ^ ((row_id as u64).wrapping_mul(0x94d0_49bb_1331_11eb));
 
-    let hot_sweeps: usize = if params.use_anneal { 6 } else { 0 };
-    let cold_sweeps: usize = 2;
-    let total_sweeps = hot_sweeps + cold_sweeps;
+    let n_cycles: usize = if params.use_anneal { 2 } else { 1 };
+    let hot_sweeps: usize = if params.use_anneal { 3 } else { 0 };
+    let max_cold_sweeps: usize = 6;
+    let total_sweeps = hot_sweeps + max_cold_sweeps;
+
+    let amp_log = (params.chaos_ag_log * 0.95).clamp(0.0, 0.32);
+    let amp_ch = (params.chaos_ag_ch * 0.95).clamp(0.0, 0.32);
+    let use_log = params.use_anneal && amp_log > 0.0;
+    let use_ch = params.use_anneal && amp_ch > 0.0;
+
+    // Deterministic chaotic phases seeded from the field's site phases + local (row, block) coordinates
+    const TAU_F64: f64 = 6.283_185_307_179_586_476_93;
+    let mut x_log = if use_log {
+        let f = (params.chaos_phase_log as f64)
+            + (row_id as f64) * 0.618_033_988_749_894_8
+            + (block_id as f64) * 0.314_159_265_358_979_3;
+        (0.05 + 0.90 * (f - f.floor())).clamp(0.05, 0.95)
+    } else {
+        0.5
+    };
+    let mut p_ch = if use_ch {
+        ((params.chaos_phase_ch as f64) * 0.73 + (row_id as f64) * 0.731 + (block_id as f64) * 1.913)
+            .rem_euclid(TAU_F64)
+    } else {
+        0.0
+    };
+    let mut th_ch = if use_ch {
+        ((params.chaos_phase_ch as f64) + (row_id as f64) * 1.171 + (block_id as f64) * 0.531)
+            .rem_euclid(TAU_F64)
+    } else {
+        0.0
+    };
 
     let mut probs = [0.0f32; 16];
+    let mut order_buf = [0usize; GROUP_SIZE];
 
-    for sweep in 0..total_sweeps {
-        let is_cold = sweep >= hot_sweeps;
-        // On transition from Hot/Warm to Cold, restart from the best basin seen so far
-        if sweep == hot_sweeps && hot_sweeps > 0 {
+    for cyc in 0..n_cycles {
+        // On second cycle restart from the best T=0 quenched crystal basin seen in cycle 0
+        if cyc == 1 {
             q = best_q;
             s_u16 = best_s;
             z_u16 = best_z;
@@ -955,87 +1003,122 @@ fn quantize_block_thermostate_potts(
             }
         }
 
-        let e_scale = (mean_diag_s * sh * sh).max(1.0e-12);
-        let temp = if is_cold {
-            0.0f32
-        } else {
-            (params.anneal_t0 * params.cooling_rho.powi(sweep as i32) * e_scale).max(1.0e-12)
-        };
-        let inv_t = if is_cold { 0.0 } else { 1.0 / temp };
+        let cyc_scale: f32 = if cyc == 0 { 1.0 } else { 0.85 };
 
-        let forward = (sweep & 1) == 0;
-        let mut any_flip = false;
-        for step_a in 0..GROUP_SIZE {
-            let a = if forward { step_a } else { GROUP_SIZE - 1 - step_a };
-            let old_q = q[a] as usize;
-            let g_a = sh * sq[a] + zh * s1[a] - sw[a];
-            let s_aa = s_b[a][a];
-
-            let new_q = if is_cold {
-                // Exact continuous optimum delta_q = -g_a / (s_aa * sh)
-                let cand = if s_aa > 1.0e-14 {
-                    ((old_q as f32) - g_a / (s_aa * sh)).round().clamp(0.0, qmax) as usize
-                } else {
-                    old_q
-                };
-                cand
+        // IMPORTANT: NO unquenched Hot-snapshot reset between Hot and Cold sweeps!
+        // Every explored Hot basin cools continuously down to its true T=0 minimum.
+        for sweep in 0..total_sweeps {
+            let is_cold = sweep >= hot_sweeps;
+            let e_scale = (mean_diag_s * sh * sh).max(1.0e-12);
+            let temp = if is_cold {
+                0.0f32
             } else {
-                // Canonical Gibbs/Heat-Bath sampling over all discrete Potts states 0..=qmax_u
-                let mut min_de = f32::INFINITY;
-                let mut des = [0.0f32; 16];
-                for k in 0..=qmax_u {
-                    let dk = ((k as i32) - (old_q as i32)) as f32 * sh;
-                    let de = dk * g_a + 0.5 * s_aa * dk * dk;
-                    des[k] = de;
-                    if de < min_de {
-                        min_de = de;
-                    }
-                }
-                let mut p_sum = 0.0f32;
-                for k in 0..=qmax_u {
-                    let x = -((des[k] - min_de) * inv_t).min(40.0);
-                    let w = x.exp();
-                    probs[k] = w;
-                    p_sum += w;
-                }
-                let u = u64_to_unit_f32(splitmix64(&mut rng)) * p_sum;
-                let mut acc = 0.0f32;
-                let mut picked = qmax_u;
-                for k in 0..=qmax_u {
-                    acc += probs[k];
-                    if u <= acc {
-                        picked = k;
-                        break;
-                    }
-                }
-                picked
+                (params.anneal_t0 * params.cooling_rho.powi(sweep as i32) * cyc_scale * e_scale)
+                    .max(1.0e-12)
             };
 
-            if new_q != old_q {
-                any_flip = true;
-                let dq_f = ((new_q as i32) - (old_q as i32)) as f32;
-                q[a] = new_q as u8;
-                let row_a = &s_b[a];
-                for j in 0..GROUP_SIZE {
-                    sq[j] += dq_f * row_a[j];
+            if use_ch && !is_cold {
+                // Super-critical Chirikov symplectic map (K = 1.80) picks an exact coprime bijection over 0..64
+                p_ch = (p_ch + 1.80 * th_ch.sin()).rem_euclid(TAU_F64);
+                th_ch = (th_ch + p_ch).rem_euclid(TAU_F64);
+                let stride = ((th_ch.abs() * 10.0) as usize * 2 + 1) & 63;
+                let offset = ((p_ch.abs() * 10.0) as usize) & 63;
+                for k in 0..GROUP_SIZE {
+                    order_buf[k] = (offset + k * stride) & 63;
+                }
+            } else if (sweep & 1) == 0 {
+                for k in 0..GROUP_SIZE {
+                    order_buf[k] = k;
+                }
+            } else {
+                for k in 0..GROUP_SIZE {
+                    order_buf[k] = GROUP_SIZE - 1 - k;
                 }
             }
-        }
 
-        // Exact closed-form S_b-weighted saddle-point re-equilibration of (scale, zero)
-        let (ns, nz, ne) = fit_scale_zero(&q, &sq, s_u16, z_u16);
-        s_u16 = ns;
-        z_u16 = nz;
-        sh = f16_to_f32(s_u16).max(1.0e-7);
-        zh = f16_to_f32(z_u16);
-        if ne < best_e {
-            best_e = ne;
-            best_s = s_u16;
-            best_z = z_u16;
-            best_q = q;
-        }
-        if is_cold && !any_flip {
-            break;
+            let mut any_flip = false;
+            for step_a in 0..GROUP_SIZE {
+                let a = order_buf[step_a];
+                let old_q = q[a] as usize;
+                let g_a = sh * sq[a] + zh * s1[a] - sw[a];
+                let s_aa = s_b[a][a];
+
+                let new_q = if is_cold {
+                    // Exact continuous optimum delta_q = -g_a / (s_aa * sh)
+                    if s_aa > 1.0e-14 {
+                        ((old_q as f32) - g_a / (s_aa * sh)).round().clamp(0.0, qmax) as usize
+                    } else {
+                        old_q
+                    }
+                } else {
+                    // Zero-Hamiltonian-distortion chaotic micro-tempering: exact E(q) energy differences
+                    let mut delta_t = 0.0f32;
+                    if use_log {
+                        x_log = (3.99 * x_log * (1.0 - x_log)).clamp(1.0e-6, 1.0 - 1.0e-6);
+                        delta_t += amp_log * (2.0 * (x_log as f32) - 1.0);
+                    }
+                    if use_ch {
+                        delta_t += amp_ch * (th_ch + (a as f64) * p_ch).cos() as f32;
+                    }
+                    let t_loc = (temp * (1.0 + delta_t).clamp(0.45, 1.55)).max(1.0e-12);
+                    let inv_t = 1.0 / t_loc;
+
+                    let mut min_de = f32::INFINITY;
+                    let mut des = [0.0f32; 16];
+                    for k in 0..=qmax_u {
+                        let dk = ((k as i32) - (old_q as i32)) as f32 * sh;
+                        let de = dk * g_a + 0.5 * s_aa * dk * dk;
+                        des[k] = de;
+                        if de < min_de {
+                            min_de = de;
+                        }
+                    }
+                    let mut p_sum = 0.0f32;
+                    for k in 0..=qmax_u {
+                        let x = -((des[k] - min_de) * inv_t).min(40.0);
+                        let w = x.exp();
+                        probs[k] = w;
+                        p_sum += w;
+                    }
+                    let u = u64_to_unit_f32(splitmix64(&mut rng)) * p_sum;
+                    let mut acc = 0.0f32;
+                    let mut picked = qmax_u;
+                    for k in 0..=qmax_u {
+                        acc += probs[k];
+                        if u <= acc {
+                            picked = k;
+                            break;
+                        }
+                    }
+                    picked
+                };
+
+                if new_q != old_q {
+                    any_flip = true;
+                    let dq_f = ((new_q as i32) - (old_q as i32)) as f32;
+                    q[a] = new_q as u8;
+                    let row_a = &s_b[a];
+                    for j in 0..GROUP_SIZE {
+                        sq[j] += dq_f * row_a[j];
+                    }
+                }
+            }
+
+            // Exact closed-form f64 S_b-weighted saddle-point re-equilibration of (scale, zero)
+            let (ns, nz, ne) = fit_scale_zero(&q, &sq, s_u16, z_u16);
+            s_u16 = ns;
+            z_u16 = nz;
+            sh = f16_to_f32(s_u16).max(1.0e-7);
+            zh = f16_to_f32(z_u16);
+            if ne < best_e {
+                best_e = ne;
+                best_s = s_u16;
+                best_z = z_u16;
+                best_q = q;
+            }
+            if is_cold && !any_flip {
+                break;
+            }
         }
     }
 
@@ -1775,7 +1858,7 @@ pub fn run_atq07_arm(
                 ArmKind::FullThermoDataFree => (
                     EngineConfig::principal(CompositionOrder::OrderA, arm.seed),
                     true,
-                    true,
+                    false,
                     true,
                 ),
                 _ => unreachable!(),
@@ -1859,22 +1942,34 @@ pub fn run_atq07_arm(
                 salphas.push(if use_gauge_flag { alpha } else { 0.0 });
 
                 // Emergent Potts spin-glass bath parameters strictly from physical field state
-                let anneal_t0 = (0.14
-                    * (0.55 + 1.15 * s.temp)
-                    * (0.75 + 0.55 * (1.0 - s.crystal_c))
-                    * (1.0 + 0.30 * s.chaos_drive))
-                    .clamp(0.02, 0.65) as f32;
-                let cooling_rho = (0.50 + 0.32 * s.crystal_c + 0.08 * s.coherence).clamp(0.45, 0.86) as f32;
-                let schur_cond = (0.72 + 0.28 * s.permeability * (0.75 + 0.25 * s.coherence))
-                    .clamp(0.55, 1.00) as f32;
-                let clip_beta = (0.86 + 0.12 * s.crystal_c - 0.06 * s.kl_surprise.tanh())
-                    .clamp(0.76, 1.00) as f32;
+                // (V2: zero t=23 chaos noise corruption, zero kl_surprise clip crushing, all 6 domains live!)
+                let anneal_t0 = (0.095
+                    * (0.55 + 1.05 * s.temp)
+                    * (0.80 + 0.45 * (1.0 - s.crystal_c))
+                    * (0.88 + 0.24 * s.kl_surprise.tanh())
+                    * (0.90 + 0.20 * s.mech_stress.tanh())
+                    * (0.92 + 0.16 * (s.salience - 0.6).clamp(-0.8, 1.2)))
+                    .clamp(0.03, 0.35) as f32;
+                let cooling_rho = (0.48
+                    + 0.30 * s.crystal_c
+                    + 0.10 * s.coherence
+                    + 0.04 * (s.shannon_h - 1.0).clamp(-0.5, 0.5))
+                    .clamp(0.45, 0.84) as f32;
+                let schur_cond = (0.74
+                    + 0.20 * s.permeability * (0.70 + 0.30 * s.coherence)
+                    + 0.08 * s.mutual_info.tanh()
+                    - 0.06 * s.gauge_pot.abs().tanh())
+                    .clamp(0.55, 0.98) as f32;
+                let clip_beta = (0.90 + 0.09 * s.crystal_c).clamp(0.86, 0.99) as f32;
                 sparams.push(SiteThermoParams {
                     anneal_t0,
                     cooling_rho,
                     schur_cond,
                     clip_beta,
-                    chaos_mix: s.chaos_drive as f32,
+                    chaos_ag_log: s.chaos_agitation_log as f32,
+                    chaos_ag_ch: s.chaos_agitation_ch as f32,
+                    chaos_phase_log: s.chaos_phase_log as f32,
+                    chaos_phase_ch: s.chaos_phase_ch as f32,
                     use_anneal: use_anneal_flag,
                     use_potts_opt: true,
                     site_id: i,
@@ -1894,7 +1989,10 @@ pub fn run_atq07_arm(
                 cooling_rho: 0.5,
                 schur_cond: 1.0,
                 clip_beta: 1.0,
-                chaos_mix: 0.0,
+                chaos_ag_log: 0.0,
+                chaos_ag_ch: 0.0,
+                chaos_phase_log: 0.0,
+                chaos_phase_ch: 0.0,
                 use_anneal: false,
                 use_potts_opt: false,
                 site_id: 0,
@@ -1908,7 +2006,10 @@ pub fn run_atq07_arm(
                 cooling_rho: 0.5,
                 schur_cond: 0.0,
                 clip_beta: 1.0,
-                chaos_mix: 0.0,
+                chaos_ag_log: 0.0,
+                chaos_ag_ch: 0.0,
+                chaos_phase_log: 0.0,
+                chaos_phase_ch: 0.0,
                 use_anneal: false,
                 use_potts_opt: false,
                 site_id: 0,
@@ -2212,6 +2313,9 @@ pub fn run_quantize_thermostate(args: &[String]) -> Result<String, String> {
         to.insert("max_chem_err".into(), serde_json::Value::from(obs.max_chem_err));
         to.insert("max_simplex_err".into(), serde_json::Value::from(obs.max_simplex_err));
         to.insert("max_momentum_err".into(), serde_json::Value::from(obs.max_momentum_err));
+        to.insert("max_chaos_mean_err".into(), serde_json::Value::from(obs.max_chaos_mean_err));
+        to.insert("peak_hot_chaos_rms".into(), serde_json::Value::from(obs.peak_hot_chaos_rms));
+        to.insert("final_chaos_rms".into(), serde_json::Value::from(obs.final_chaos_rms));
         obj.insert("thermo_invariants".into(), serde_json::Value::Object(to));
     }
     serde_json::to_string_pretty(&serde_json::Value::Object(obj))
@@ -2273,42 +2377,54 @@ mod tests {
         };
 
         let (_, _, _, wh_gptq) = quantize_block_gptq_classic(&w_eff, &l_bb, 2);
-        let params = SiteThermoParams {
-            anneal_t0: 0.20,
-            cooling_rho: 0.65,
-            schur_cond: 1.0,
-            clip_beta: 0.90,
-            chaos_mix: 0.0,
-            use_anneal: true,
-            use_potts_opt: true,
-            site_id: 5,
-            seed: 42,
-        };
-        let (su, zu, qb, wh_potts) = quantize_block_thermostate_potts(
-            &w_eff, &l_bb, &s_b, &s1, a22, mdiag, 2, &params, 0, 0,
-        );
         let e_gptq = quad_err(&wh_gptq);
-        let e_potts = quad_err(&wh_potts);
-        assert!(
-            e_potts <= e_gptq,
-            "Potts annealing energy {e_potts} should beat or match Babai GPTQ {e_gptq}"
-        );
 
-        // Verify exact bit-packing round-trip
-        let mut packed = [0u8; GROUP_SIZE / 4];
-        pack_group_codes(&qb, 2, &mut packed);
-        let rec = QuantizedTensorRecord {
-            name: "t".to_string(),
-            rows: 1,
-            cols: GROUP_SIZE,
-            bits: 2,
-            scales_f16: vec![su],
-            zeros_f16: vec![zu],
-            packed_codes: packed.to_vec(),
-        };
-        let dec = rec.decode_f32();
-        for j in 0..GROUP_SIZE {
-            assert_eq!(dec[j], wh_potts[j]);
+        let chaos_cases = [
+            ("no_chaos", 0.0f32, 0.0f32),
+            ("logistic", 0.25f32, 0.0f32),
+            ("chirikov", 0.0f32, 0.25f32),
+            ("dual", 0.177f32, 0.177f32),
+        ];
+        for &(cname, ag_log, ag_ch) in &chaos_cases {
+            let params = SiteThermoParams {
+                anneal_t0: 0.13,
+                cooling_rho: 0.62,
+                schur_cond: 0.90,
+                clip_beta: 0.94,
+                chaos_ag_log: ag_log,
+                chaos_ag_ch: ag_ch,
+                chaos_phase_log: 0.37,
+                chaos_phase_ch: 1.41,
+                use_anneal: true,
+                use_potts_opt: true,
+                site_id: 5,
+                seed: 42,
+            };
+            let (su, zu, qb, wh_potts) = quantize_block_thermostate_potts(
+                &w_eff, &l_bb, &s_b, &s1, a22, mdiag, 2, &params, 0, 0,
+            );
+            let e_potts = quad_err(&wh_potts);
+            assert!(
+                e_potts.is_finite() && e_potts <= e_gptq,
+                "Potts V2 ({cname}) energy {e_potts} should beat or match Babai GPTQ {e_gptq}"
+            );
+
+            // Verify exact bit-packing round-trip
+            let mut packed = [0u8; GROUP_SIZE / 4];
+            pack_group_codes(&qb, 2, &mut packed);
+            let rec = QuantizedTensorRecord {
+                name: "t".to_string(),
+                rows: 1,
+                cols: GROUP_SIZE,
+                bits: 2,
+                scales_f16: vec![su],
+                zeros_f16: vec![zu],
+                packed_codes: packed.to_vec(),
+            };
+            let dec = rec.decode_f32();
+            for j in 0..GROUP_SIZE {
+                assert_eq!(dec[j], wh_potts[j]);
+            }
         }
     }
 }

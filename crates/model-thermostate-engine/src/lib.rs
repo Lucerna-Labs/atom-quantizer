@@ -8,7 +8,7 @@
 #![allow(clippy::needless_range_loop)]
 
 pub use model_thermostate_principles::{
-    math::{clamp, exp64, fabs, tanh64},
+    math::{clamp, exp64, fabs, sqrt64, tanh64},
     site_index, ChaosMode, QuantumBaseMode, SiteStimulus, ThermostateField, BOUNDARY_SITE,
     NODES_PER_SHELL, N_EDGES, N_SHELLS, N_SITES,
 };
@@ -87,11 +87,18 @@ pub struct SiteFieldObservable {
     pub crystal_c: f64,
     pub permeability: f64,
     pub gauge_pot: f64,
+    pub mech_stress: f64,
     pub coherence: f64,
+    pub shannon_h: f64,
     pub kl_surprise: f64,
+    pub mutual_info: f64,
     pub salience: f64,
     pub attention: f64,
     pub chaos_drive: f64,
+    pub chaos_agitation_log: f64,
+    pub chaos_agitation_ch: f64,
+    pub chaos_phase_log: f64,
+    pub chaos_phase_ch: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -110,6 +117,9 @@ pub struct ThermostateObservation {
     pub max_chem_err: f64,
     pub max_simplex_err: f64,
     pub max_momentum_err: f64,
+    pub max_chaos_mean_err: f64,
+    pub peak_hot_chaos_rms: f64,
+    pub final_chaos_rms: f64,
 }
 
 pub struct ModelThermostateEngine {
@@ -232,18 +242,28 @@ impl ModelThermostateEngine {
             crystal_c: 0.0,
             permeability: 0.0,
             gauge_pot: 0.0,
+            mech_stress: 0.0,
             coherence: 0.0,
+            shannon_h: 0.0,
             kl_surprise: 0.0,
+            mutual_info: 0.0,
             salience: 0.0,
             attention: 0.0,
             chaos_drive: 0.0,
+            chaos_agitation_log: 0.0,
+            chaos_agitation_ch: 0.0,
+            chaos_phase_log: 0.0,
+            chaos_phase_ch: 0.0,
         };
         let mut sites = core::array::from_fn(|_| zero.clone());
         let mut t_sum = 0.0;
         let mut c_sum = 0.0;
         let mut coh_sum = 0.0;
+        let inv_steps = 1.0 / (f.chaos_steps.max(1) as f64);
 
         for i in 0..N_SITES {
+            let ag_log = sqrt64(f.chaos_ag_log_acc[i] * inv_steps);
+            let ag_ch = sqrt64(f.chaos_ag_ch_acc[i] * inv_steps);
             sites[i] = SiteFieldObservable {
                 temp: f.temp[i],
                 helmholtz_f: f.helmholtz_f[i],
@@ -251,11 +271,18 @@ impl ModelThermostateEngine {
                 crystal_c: f.chem_c[i],
                 permeability: f.perm[i],
                 gauge_pot: f.gauge_pot[i],
+                mech_stress: f.mech_stress[i],
                 coherence: f.coherence[i],
+                shannon_h: f.shannon_h[i],
                 kl_surprise: f.kl_surprise[i],
+                mutual_info: f.mutual_info[i],
                 salience: f.cog_salience[i],
                 attention: f.cog_att[i],
                 chaos_drive: f.chaos_drive[i],
+                chaos_agitation_log: ag_log,
+                chaos_agitation_ch: ag_ch,
+                chaos_phase_log: if ag_log > 0.0 { f.chaos_log[i] } else { 0.0 },
+                chaos_phase_ch: if ag_ch > 0.0 { f.chaos_ch_th[i] } else { 0.0 },
             };
             t_sum += f.temp[i];
             c_sum += f.chem_c[i];
@@ -278,6 +305,9 @@ impl ModelThermostateEngine {
             max_chem_err: f.max_chem_err,
             max_simplex_err: f.max_simplex_err,
             max_momentum_err: f.max_momentum_err,
+            max_chaos_mean_err: f.max_chaos_mean_err,
+            peak_hot_chaos_rms: f.peak_hot_chaos_rms,
+            final_chaos_rms: f.last_chaos_rms,
         }
     }
 }
@@ -308,11 +338,16 @@ mod tests {
                 + fabs(x.crystal_c - y.crystal_c)
                 + fabs(x.permeability - y.permeability)
                 + fabs(x.gauge_pot - y.gauge_pot)
+                + fabs(x.mech_stress - y.mech_stress)
                 + fabs(x.coherence - y.coherence)
+                + fabs(x.shannon_h - y.shannon_h)
                 + fabs(x.kl_surprise - y.kl_surprise)
+                + fabs(x.mutual_info - y.mutual_info)
                 + fabs(x.salience - y.salience)
                 + fabs(x.attention - y.attention)
-                + fabs(x.chaos_drive - y.chaos_drive);
+                + fabs(x.chaos_drive - y.chaos_drive)
+                + fabs(x.chaos_agitation_log - y.chaos_agitation_log)
+                + fabs(x.chaos_agitation_ch - y.chaos_agitation_ch);
         }
         s
     }
@@ -384,6 +419,15 @@ mod tests {
             assert!(obs_l1_diff(&obs_a, &obs_ch) > 1.0e-2, "dead chaos {:?}/{:?}", cm, cp);
             assert!(obs_ch.max_energy_err < 1.0e-11);
             assert!(obs_ch.max_chem_err < 1.0e-13);
+            assert!(obs_ch.max_chaos_mean_err < 1.0e-13, "mean_err={}", obs_ch.max_chaos_mean_err);
+            assert!(
+                obs_ch.final_chaos_rms < obs_ch.peak_hot_chaos_rms,
+                "chaos did not quench for {:?}/{:?}: final={} peak={}",
+                cm,
+                cp,
+                obs_ch.final_chaos_rms,
+                obs_ch.peak_hot_chaos_rms
+            );
         }
     }
 }
