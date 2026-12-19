@@ -25,6 +25,7 @@ dependencies = [
  "cosmos-field-engine",
  "cudarc",
  "flate2",
+ "model-thermostate-engine",
  "qit-perception-engine",
  "serde_json",
  "sha2",
@@ -212,6 +213,17 @@ dependencies = [
  "adler2",
  "simd-adler32",
 ]
+
+[[package]]
+name = "model-thermostate-engine"
+version = "0.1.0"
+dependencies = [
+ "model-thermostate-principles",
+]
+
+[[package]]
+name = "model-thermostate-principles"
+version = "0.1.0"
 
 [[package]]
 name = "proc-macro2"

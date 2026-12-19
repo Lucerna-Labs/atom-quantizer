@@ -25,7 +25,7 @@ use atom_quantizer::{
     a22, allocation, atq, atq_bench, calibration, cosmos_atq5_gguf, cosmos_atq5_gpu_quant, cosmos_bench,
     cosmos_bench_atq5,
 };
-use atom_quantizer::{gguf, metrics, oq, stacks, wq};
+use atom_quantizer::{gguf, metrics, oq, stacks, thermostate_quant, wq};
 
 use wq::{cosine, encode_with, WqConfig};
 
@@ -643,6 +643,13 @@ fn main() {
         match cosmos_atq5_gguf::run_quantize_gguf_atq5(&args[2..]) {
             Ok(report) => println!("{report}"),
             Err(error) => fail(&format!("quantize-gguf-atq5 failed: {error}")),
+        }
+        return;
+    }
+    if args.get(1).map(String::as_str) == Some("quantize-thermostate") {
+        match thermostate_quant::run_quantize_thermostate(&args[2..]) {
+            Ok(report) => println!("{report}"),
+            Err(error) => fail(&format!("quantize-thermostate failed: {error}")),
         }
         return;
     }

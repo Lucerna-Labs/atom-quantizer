@@ -1,0 +1,7 @@
+[package]
+name = "model-thermostate-principles"
+version = "0.1.0"
+edition = "2021"
+description = "Pure no_std zero-dependency 169-site 6-domain coupled thermodynamic graph first principles."
+
+[dependencies]

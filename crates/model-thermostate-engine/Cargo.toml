@@ -1,0 +1,8 @@
+[package]
+name = "model-thermostate-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Observation-only no_std orchestrator for the 169-site 6-domain coupled thermostate."
+
+[dependencies]
+model-thermostate-principles = { path = "../model-thermostate-principles" }

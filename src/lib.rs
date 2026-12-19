@@ -25,4 +25,5 @@ pub mod metrics;
 pub mod oq;
 pub mod safetensors;
 pub mod stacks;
+pub mod thermostate_quant;
 pub mod wq;

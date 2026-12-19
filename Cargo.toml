@@ -20,6 +20,7 @@ cuda = ["dep:cudarc"]
 basis-engine = { path = "crates/basis-engine" }
 qit-perception-engine = { path = "crates/qit-perception-engine" }
 cosmos-field-engine = { path = "crates/cosmos-field-engine" }
+model-thermostate-engine = { path = "crates/model-thermostate-engine" }
 sha2 = "0.10.9"
 serde_json = "=1.0.149"
 zip = { version = "=6.0.0", default-features = false }
@@ -40,5 +41,7 @@ members = [
     "crates/qit-perception-engine",
     "crates/cosmos-field-principles",
     "crates/cosmos-field-engine",
+    "crates/model-thermostate-principles",
+    "crates/model-thermostate-engine",
 ]
 resolver = "2"
