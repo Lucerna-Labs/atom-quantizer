@@ -82,6 +82,9 @@ impl EngineConfig {
 #[derive(Clone, Debug)]
 pub struct SiteFieldObservable {
     pub temp: f64,
+    pub peak_hot_temp: f64,
+    pub cooling_work: f64,
+    pub crystal_gain: f64,
     pub helmholtz_f: f64,
     pub entropy_s: f64,
     pub crystal_c: f64,
@@ -237,6 +240,9 @@ impl ModelThermostateEngine {
         let f = &self.field;
         let zero = SiteFieldObservable {
             temp: 0.0,
+            peak_hot_temp: 0.0,
+            cooling_work: 0.0,
+            crystal_gain: 0.0,
             helmholtz_f: 0.0,
             entropy_s: 0.0,
             crystal_c: 0.0,
@@ -266,6 +272,9 @@ impl ModelThermostateEngine {
             let ag_ch = sqrt64(f.chaos_ag_ch_acc[i] * inv_steps);
             sites[i] = SiteFieldObservable {
                 temp: f.temp[i],
+                peak_hot_temp: f.peak_hot_temp[i],
+                cooling_work: (f.peak_hot_temp[i] - f.temp[i]).max(0.0),
+                crystal_gain: (f.chem_c[i] - 0.15).max(0.0),
                 helmholtz_f: f.helmholtz_f[i],
                 entropy_s: f.entropy_s[i],
                 crystal_c: f.chem_c[i],
@@ -335,6 +344,7 @@ mod tests {
             let x = &a.sites[i];
             let y = &b.sites[i];
             s += fabs(x.temp - y.temp)
+                + fabs(x.cooling_work - y.cooling_work)
                 + fabs(x.crystal_c - y.crystal_c)
                 + fabs(x.permeability - y.permeability)
                 + fabs(x.gauge_pot - y.gauge_pot)
@@ -368,6 +378,11 @@ mod tests {
         // Cooling trajectory should genuinely cool down and crystallize
         assert!(obs_a.final_mean_temp < 0.70, "did not cool: {}", obs_a.final_mean_temp);
         assert!(obs_a.final_mean_crystal > 0.20, "did not crystallize: {}", obs_a.final_mean_crystal);
+        assert!(
+            obs_a.sites[1].cooling_work > 0.3,
+            "missing cooling work: {}",
+            obs_a.sites[1].cooling_work
+        );
 
         // Rule 2 orders must be distinct
         let obs_b = ModelThermostateEngine::new(EngineConfig::principal(CompositionOrder::OrderB, 7), &stim)

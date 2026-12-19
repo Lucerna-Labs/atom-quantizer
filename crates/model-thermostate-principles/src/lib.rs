@@ -171,6 +171,7 @@ pub struct ThermostateField {
     pub u_energy: [f64; N_SITES],
     pub c_v: [f64; N_SITES],
     pub temp: [f64; N_SITES],
+    pub peak_hot_temp: [f64; N_SITES],
     pub entropy_s: [f64; N_SITES],
     pub helmholtz_f: [f64; N_SITES],
     pub perm: [f64; N_SITES],
@@ -338,6 +339,7 @@ impl ThermostateField {
             u_energy,
             c_v,
             temp,
+            peak_hot_temp: temp,
             entropy_s,
             helmholtz_f,
             perm,
@@ -651,6 +653,9 @@ impl ThermostateField {
             dq_bath_net += dq_bath;
 
             self.temp[i] = (self.u_energy[i] / self.c_v[i]).max(0.02);
+            if self.temp[i] > self.peak_hot_temp[i] {
+                self.peak_hot_temp[i] = self.temp[i];
+            }
             // Thermal + Landauer entropy & Helmholtz free energy F = U - T S
             let s_th = self.c_v[i] * ln64(self.temp[i] + 1.0);
             let s_info = 0.35 * self.shannon_h[i];

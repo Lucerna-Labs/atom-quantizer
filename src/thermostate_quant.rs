@@ -887,25 +887,25 @@ fn quantize_block_thermostate_potts(
         e_loc[c] = (qc as f32) * sh + zh - w_eff[c];
     }
 
-    // Compute initial Sq = S_b * q
-    let mut sq = [0.0f32; GROUP_SIZE];
+    // Compute initial exact f64 Sq = S_b * q
+    let mut sq = [0.0f64; GROUP_SIZE];
     for i in 0..GROUP_SIZE {
-        let mut acc = 0.0f32;
+        let mut acc = 0.0f64;
         let row_s = &s_b[i];
         for j in 0..GROUP_SIZE {
-            acc += row_s[j] * (q[j] as f32);
+            acc += (row_s[j] as f64) * (q[j] as f64);
         }
         sq[i] = acc;
     }
 
     // Exact f64 S_b-weighted 2x2 saddle-point fit for (scale, zero) & exact f64 Hamiltonian energy
-    let fit_scale_zero = |q_arr: &[u8; GROUP_SIZE], sq_arr: &[f32; GROUP_SIZE], cur_s: u16, cur_z: u16| -> (u16, u16, f64) {
+    let fit_scale_zero = |q_arr: &[u8; GROUP_SIZE], sq_arr: &[f64; GROUP_SIZE], cur_s: u16, cur_z: u16| -> (u16, u16, f64) {
         let mut a11 = 0.0f64;
         let mut a12 = 0.0f64;
         let mut b1 = 0.0f64;
         for j in 0..GROUP_SIZE {
             let qf = q_arr[j] as f64;
-            a11 += qf * (sq_arr[j] as f64);
+            a11 += qf * sq_arr[j];
             a12 += qf * s1_f64[j];
             b1 += qf * sw_f64[j];
         }
@@ -994,14 +994,19 @@ fn quantize_block_thermostate_potts(
             sh = f16_to_f32(s_u16).max(1.0e-7);
             zh = f16_to_f32(z_u16);
             for i in 0..GROUP_SIZE {
-                let mut acc = 0.0f32;
+                let mut acc = 0.0f64;
                 let row_s = &s_b[i];
                 for j in 0..GROUP_SIZE {
-                    acc += row_s[j] * (q[j] as f32);
+                    acc += (row_s[j] as f64) * (q[j] as f64);
                 }
                 sq[i] = acc;
             }
         }
+
+        // Cycle 0 ALWAYS locks a clean thermal Hot->Cold crystal;
+        // Cycle 1 performs chaotic micro-tempering barrier escape with strict survivor protection!
+        let use_log_cyc = use_log && cyc == 1;
+        let use_ch_cyc = use_ch && cyc == 1;
 
         let cyc_scale: f32 = if cyc == 0 { 1.0 } else { 0.85 };
 
@@ -1017,7 +1022,7 @@ fn quantize_block_thermostate_potts(
                     .max(1.0e-12)
             };
 
-            if use_ch && !is_cold {
+            if use_ch_cyc && !is_cold {
                 // Super-critical Chirikov symplectic map (K = 1.80) picks an exact coprime bijection over 0..64
                 p_ch = (p_ch + 1.80 * th_ch.sin()).rem_euclid(TAU_F64);
                 th_ch = (th_ch + p_ch).rem_euclid(TAU_F64);
@@ -1040,7 +1045,7 @@ fn quantize_block_thermostate_potts(
             for step_a in 0..GROUP_SIZE {
                 let a = order_buf[step_a];
                 let old_q = q[a] as usize;
-                let g_a = sh * sq[a] + zh * s1[a] - sw[a];
+                let g_a = ((sh as f64) * sq[a] + (zh as f64) * s1_f64[a] - sw_f64[a]) as f32;
                 let s_aa = s_b[a][a];
 
                 let new_q = if is_cold {
@@ -1053,11 +1058,11 @@ fn quantize_block_thermostate_potts(
                 } else {
                     // Zero-Hamiltonian-distortion chaotic micro-tempering: exact E(q) energy differences
                     let mut delta_t = 0.0f32;
-                    if use_log {
+                    if use_log_cyc {
                         x_log = (3.99 * x_log * (1.0 - x_log)).clamp(1.0e-6, 1.0 - 1.0e-6);
                         delta_t += amp_log * (2.0 * (x_log as f32) - 1.0);
                     }
-                    if use_ch {
+                    if use_ch_cyc {
                         delta_t += amp_ch * (th_ch + (a as f64) * p_ch).cos() as f32;
                     }
                     let t_loc = (temp * (1.0 + delta_t).clamp(0.45, 1.55)).max(1.0e-12);
@@ -1095,11 +1100,11 @@ fn quantize_block_thermostate_potts(
 
                 if new_q != old_q {
                     any_flip = true;
-                    let dq_f = ((new_q as i32) - (old_q as i32)) as f32;
+                    let dq_f64 = ((new_q as i32) - (old_q as i32)) as f64;
                     q[a] = new_q as u8;
                     let row_a = &s_b[a];
                     for j in 0..GROUP_SIZE {
-                        sq[j] += dq_f * row_a[j];
+                        sq[j] += dq_f64 * (row_a[j] as f64);
                     }
                 }
             }
@@ -1942,25 +1947,27 @@ pub fn run_atq07_arm(
                 salphas.push(if use_gauge_flag { alpha } else { 0.0 });
 
                 // Emergent Potts spin-glass bath parameters strictly from physical field state
-                // (V2: zero t=23 chaos noise corruption, zero kl_surprise clip crushing, all 6 domains live!)
-                let anneal_t0 = (0.095
-                    * (0.55 + 1.05 * s.temp)
-                    * (0.80 + 0.45 * (1.0 - s.crystal_c))
-                    * (0.88 + 0.24 * s.kl_surprise.tanh())
-                    * (0.90 + 0.20 * s.mech_stress.tanh())
-                    * (0.92 + 0.16 * (s.salience - 0.6).clamp(-0.8, 1.2)))
-                    .clamp(0.03, 0.35) as f32;
+                // (V3: fixed T_cold -> anneal_t0 sign inversion using true Hot->Cold cooling_work + crystal_gain!)
+                let thermal_drive = 0.065
+                    + 0.110 * s.cooling_work.clamp(0.0, 2.0)
+                    + 0.095 * s.crystal_gain.clamp(0.0, 0.85)
+                    + 0.045 * s.coherence.clamp(0.0, 1.0);
+                let anneal_t0 = (thermal_drive
+                    * (0.90 + 0.22 * s.kl_surprise.tanh())
+                    * (0.92 + 0.18 * s.mech_stress.tanh())
+                    * (0.94 + 0.14 * (s.salience - 0.5).clamp(-0.6, 1.2)))
+                    .clamp(0.04, 0.32) as f32;
                 let cooling_rho = (0.48
-                    + 0.30 * s.crystal_c
+                    + 0.28 * s.crystal_c
                     + 0.10 * s.coherence
                     + 0.04 * (s.shannon_h - 1.0).clamp(-0.5, 0.5))
-                    .clamp(0.45, 0.84) as f32;
+                    .clamp(0.45, 0.82) as f32;
                 let schur_cond = (0.74
                     + 0.20 * s.permeability * (0.70 + 0.30 * s.coherence)
                     + 0.08 * s.mutual_info.tanh()
                     - 0.06 * s.gauge_pot.abs().tanh())
                     .clamp(0.55, 0.98) as f32;
-                let clip_beta = (0.90 + 0.09 * s.crystal_c).clamp(0.86, 0.99) as f32;
+                let clip_beta = (0.91 + 0.06 * s.crystal_gain).clamp(0.88, 0.98) as f32;
                 sparams.push(SiteThermoParams {
                     anneal_t0,
                     cooling_rho,

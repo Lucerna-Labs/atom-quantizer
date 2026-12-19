@@ -1,6 +1,6 @@
-# Atom Quantizer (`ATQ-01`–`ATQ-07`) — Developer Architecture, 5W+1H Record & From-Scratch Recreation Guide
+# Atom Quantizer (`ATQ-01`–`ATQ-09`) — Developer Architecture, 5W+1H Record & From-Scratch Recreation Guide
 
-**Colloquial / everyday search phrases & aliases:** `atom-quantizer`, `my quantizer app`, `quantizer app`, `ATQ-05`, `ATQ-07`, `full model thermostate quantizer`, `real thermostate quantization`, `placing a tiny model in a thermodynamic state`, `2-bit thermostate quantization`, `4-bit thermostate quantization`, `Qwen2.5-0.5B thermostate`, `169-site thermostate`, `Potts spin glass quantizer`, `Leech24 quantizer`, `zero CUDA quantizer`, `no CUDA quantizer`, `3.6x better than GPTQ`, `5.6x better than GPTQ`, `74.76 PPL 2-bit`, `116.78 PPL 2-bit`, `19.91 PPL 4-bit`, `86.6% match at 4-bit`.
+**Colloquial / everyday search phrases & aliases:** `atom-quantizer`, `my quantizer app`, `quantizer app`, `ATQ-05`, `ATQ-07`, `ATQ-08`, `ATQ-09`, `chaos regression fix`, `full model thermostate quantizer`, `real thermostate quantization`, `placing a tiny model in a thermodynamic state`, `2-bit thermostate quantization`, `4-bit thermostate quantization`, `Qwen2.5-0.5B thermostate`, `169-site thermostate`, `Potts spin glass quantizer`, `Leech24 quantizer`, `zero CUDA quantizer`, `no CUDA quantizer`, `6.95x better than GPTQ`, `60.24 PPL 2-bit`, `19.53 PPL 4-bit`, `87.3% match at 4-bit`, `74.76 PPL 2-bit`, `116.78 PPL 2-bit`.
 
 ---
 
@@ -40,6 +40,17 @@
        - `Calib_GPTQ_Classic_4bit`: PPL `20.35` (`KL = 0.1065`, `Top1 = 83.24%`)
        - **`FullThermo_OrderA_4bit`:** PPL **`19.91`** (`+1.24` vs BF16 `18.67`), **`KL = 0.0700`** (`-34.3%` KL vs GPTQ, `-65.9%` vs RTN), **`Top1 = 86.59%`** (`+3.35 pp` vs GPTQ, `+9.9 pp` vs RTN)
        - **`FullThermo_OrderA_4bit_All169`** *(quantizing ALL 169 2D tensors including tied `embed_tokens` = `99.986%` of total model into `277.9 MB`)*: PPL **`21.02`** (`Top1 = 79.04%`), still beating 4-bit RTN & L2Opt that left embeddings in BF16.
+3. **`ATQ-08` & `ATQ-09` (Chaos-Regression Diagnosis & Full-Model Thermostate V2/V3, 2026-12-19):**
+   - Treating `ATQ-07`'s chaos regression (`128.14–143.39` vs `116.78` PPL) as a bug/composition alarm (Rule 5 clarification, 2026-10-31) uncovered **7 concrete bugs**, verified across `24` (`ATQ-08`) + `22` (`ATQ-09`) precommitted models on identical disjoint `wiki.train.raw` flux and full `298,424`-token `wiki.test.raw`:
+     - **2-Bit (`exact 2.5000 bpw`, `111.82 MB`, `6.40×` smaller than BF16):**
+       - `FullThermo_OrderA_2bit` progression: `116.78` (`ATQ-07`) -> `69.55` (`ATQ-08`) -> **`60.24` (`ATQ-09`, `KL = 1.2235`, `Top1 = 50.82%`, `6.95×` lower PPL than Classic GPTQ `418.42`!)**
+       - Rule 2 orders cleanly ranked in `ATQ-09`: `OrderA (60.24) < OrderB (60.64) < OrderC (62.24)`.
+       - **ZERO dead domains, ZERO harmful domains in `ATQ-09`:** `NoThermo = 80.60`, `NoAnneal_T0 = 81.63`, `BaseOnly = 75.21`, `ClassicalReplace = 66.35`, `NoChemistry = 65.27`, `NoMechanics = 64.67`, `NoBase = 63.52`, `NoInfo = 63.03`, `NoCognition = 61.61`.
+       - **Rule 5 chaos progression (`ATQ-07` -> `ATQ-08` -> `ATQ-09`):** `SingleLogistic` `128.14 -> 70.39 -> 62.66` (`-51.1%`), `SingleChirikov` `130.71 -> 68.58 -> 64.01` (`-51.0%`, `Top1 = 50.88%` in V3!), `DualChaos_Mid` `137.98 -> 71.96 -> 68.01` (`-50.7%`). At 4-bit in `ATQ-08`, `DualChaos_Mid` beat `NoChaos` (`19.7000 < 19.7639`); in `ATQ-09`, `NoChaos` (`60.24` 2-bit / `19.53` 4-bit) won PPL, so **chaos is NOT promoted to canonical default** under strict Rule 5 discipline.
+     - **4-Bit (`exact 4.5000 bpw`, `201.28 MB`):**
+       - `FullThermoV3_OrderA_NoChaos_4bit`: PPL **`19.5301`** (`+0.86` from untouched BF16 `18.6683`!), **`KL = 0.0556`** (`-47.8%` vs Classic GPTQ `0.1065`), **`Top1 = 87.28%`**.
+       - `Rule5V3_DualChaos_Mid_4bit`: PPL **`19.5746`** (`KL = 0.0580`, `Top1 = 86.70%`).
+       - `FullThermoV3_OrderA_DualChaos_4bit_All169` *(+ tied `embed_tokens`)*: PPL **`20.6202`** (`KL = 0.1097`, `Top1 = 79.77%`).
 
 ---
 
@@ -55,7 +66,15 @@
   1. **NEVER use multiplicative diagonal damping (`0.01 * diag(H)`) on Cholesky `H`:** Qwen2.5-0.5B has near-zero dead channels (`x_rms = 5.1e-5`) next to `9.14` spikes (`180,000×` ratio); multiplicative damping amplified Schur error by `15,157×`, blowing weights to `342.0` and PPL to `910,588`. ALWAYS use **additive Tikhonov damping** `H + (0.05 * mean(diag(H))) * I` and descending block-energy order (`max_amp = 33.3×`).
   2. **NEVER default to diagonal SmoothQuant stretching (`s[c] ∈ [0.20, 5.0]`) inside 2-bit group-64 blocks:** `Ablate_NoGaugeCoupling_2bit` proved that skipping diagonal stretch dropped 2-bit PPL from `116.78` down to **`74.76`** (`+6.5 pp` Top-1), because stretching columns inside a shared 64-weight group wastes 2-bit range on the other 63 weights while the exact Potts Hamiltonian $S_b$ already handles channel curvature natively. Use orthogonal rotations (Hadamard/Givens) instead of diagonal stretch in future `ATQ-08`.
   3. **NEVER revive retired `ATQ-04` or falsified `ATQ-06` (EigenSheet / Gravity-Antimatter):** `ATQ-04` is superseded by `ATQ-05`; `ATQ-06` regressed against `ATQ-05` and was cleanly removed (`9541474`).
-  4. **Rule 5 Chaos Warning:** In `ATQ-07`, none of the 5 Logistic/Chirikov chaos controls beat `NoChaos` (`116.78`) on PPL (`128.14–143.39`); do NOT force chaos on by default until orthogonal-rotation `ATQ-08` re-tests chaos cleanly without diagonal stretch amplification.
+  4. **Rule 5 Chaos & 7 Diagnosed Bugs Anti-Regression List (`ATQ-07` -> `ATQ-08` -> `ATQ-09`):**
+     - **Bug 1:** NEVER use `R_LOG = 3.92` (`+0.114` mean bias), sub-critical `K = 0.70` (`94%` trapped non-chaotic orbits), uncoupled chaos sites, or uncooled final-tick `t = 23` chaos. ALWAYS use coupled `R_LOG = 3.99` + super-critical `K = 1.80`, exact zero-mean spatial centering (`max_chaos_mean_err <= 5.52e-17`), `1/sqrt(2)` Dual variance matching, molten envelope `(1 - chem_c) * tanh(temp)` (`peakC 0.355 -> finalC 0.135`), and trajectory-integrated agitation.
+     - **Bug 2:** NEVER enable diagonal SmoothQuant stretch (`[0.20, 5.0]`) inside 2-bit group-64 blocks (`+42` PPL penalty!).
+     - **Bug 3:** NEVER leave `mutual_info` dead or let `kl_surprise` crush `clip_beta` (fixed in V2: `NoInfo` flipped from `-5.0` to `+2.8` PPL).
+     - **Bug 4:** NEVER compare unquenched Hot snapshots against `best_e` before resetting `q = best_q`, and NEVER stop Cold quench at `2` sweeps (use converged `T = 0` sweeps with early exit on `!any_flip`).
+     - **Bug 5:** NEVER distort the Boltzmann Hamiltonian `E(q)` with additive kicks/refractory penalties; use zero-Hamiltonian-distortion chaotic micro-tempering only in Hot sweeps.
+     - **Bug 6:** NEVER feed **final Cold `s.temp`** into **initial Hot `anneal_t0`** (sign inversion cost `+8` PPL in `ATQ-08`!). ALWAYS drive `anneal_t0` from actual Hot->Cold thermodynamic `cooling_work = (peak_hot_temp - temp).max(0.0)` and `crystal_gain = (chem_c - 0.15).max(0.0)`.
+     - **Bug 7:** ALWAYS keep `sq` and `fit_scale_zero` in **`f64`** inside `quantize_block_thermostate_potts`, and lock Cycle 0 as clean thermal Hot->Cold before running Cycle-1 chaos with strict `ne < best_e` retention.
+     - **Promotion Status:** Because `NoChaos` (`60.24` 2-bit / `19.53` 4-bit) still beat all 5 chaos arms on WikiText-2 test PPL in `ATQ-09`, chaos remains OFF by default under Rule 5; likely cause of the residual gap is mild `32K`-token train-Hessian overfitting when Cycle 1 finds deeper `E_train(q)` minima.
 
 ---
 
@@ -73,9 +92,10 @@
   - `/media/jesse/Disk1/Models/Qwen2.5-0.5B-Instruct/` (`model.safetensors`, `988 MB` BF16, untouched read-only)
   - `/media/jesse/Disk1/Datasets/wikitext-2-raw/{wiki.train.raw,wiki.test.raw}`
 - **Research Protocol, Outcomes & Preserved Archives:**
-  - `/media/jesse/Disk1/Projects/atom-quantizer/research/atq07-full-model-thermostate-2026-12-19/{PROTOCOL.md,OUTCOME.md,results.json,results.csv,generations.json}`
-  - `/media/jesse/Disk1/Projects/atom-quantizer/artifacts/atq07-thermostate-2026-12-19/` (`calib_flux.bin`, `calib_flux_meta.json`, and preserved verified `.atq7` archives: `FullThermo_OrderA_2bit.atq7`, `Ablate_NoGaugeCoupling_2bit.atq7`, `FullThermo_OrderA_4bit.atq7`, `FullThermo_OrderA_4bit_All169.atq7`, `Calib_GPTQ_Smooth05_2bit.atq7`, `RTN_2bit.atq7`)
-- **Obsidian Memory Note:** `Notes/Projects/atom-quantizer/ATQ-07 Full-Model 169-Site Thermostate Quantization - 2026-12-19.md`
+  - `ATQ-07`: `/media/jesse/Disk1/Projects/atom-quantizer/research/atq07-full-model-thermostate-2026-12-19/{PROTOCOL.md,OUTCOME.md,results.json,results.csv,generations.json}` + `artifacts/atq07-thermostate-2026-12-19/`
+  - `ATQ-08`: `/media/jesse/Disk1/Projects/atom-quantizer/research/atq08-chaos-fix-and-thermostate-v2-2026-12-19/{PROTOCOL.md,OUTCOME.md,results.json,results.csv,generations.json}` + `artifacts/atq08-thermostate-2026-12-19/`
+  - `ATQ-09`: `/media/jesse/Disk1/Projects/atom-quantizer/research/atq09-hot-excursion-and-cycle1-chaos-2026-12-19/{PROTOCOL.md,OUTCOME.md,results.json,results.csv,generations.json}` + `artifacts/atq09-thermostate-2026-12-19/`
+- **Obsidian Memory Notes:** `Notes/Projects/atom-quantizer/ATQ-07 Full-Model 169-Site Thermostate Quantization - 2026-12-19.md` and `Notes/Projects/atom-quantizer/ATQ-08 and ATQ-09 Chaos-Fix and Full-Model Thermostate V3 - 2026-12-19.md`
 
 ---
 
